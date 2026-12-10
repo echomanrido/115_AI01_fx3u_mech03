@@ -1,0 +1,2048 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vibe Coding 實戰全紀錄 — FX3U PLC 監控 → 機丙第三題自動控制 → 3D 數位孿生</title>
+  <style>
+    /* ===== 純白明亮預設主題 (適合教學簡報、投影與列印) ===== */
+    :root,
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-page: #ffffff;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-code: #f1f5f9;
+      --bg-code-head: #e2e8f0;
+      --bg-prompt: #eff6ff;
+      --border: #e2e8f0;
+      --border-strong: #93c5fd;
+      --text: #334155;
+      --text-muted: #64748b;
+      --text-strong: #0f172a;
+      --code-text: #0f172a;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --accent-2: #4f46e5;
+      --accent-2-soft: #eef2ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --orange: #c2410c;
+      --orange-soft: #fff7ed;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --shadow-hover: 0 8px 22px rgba(15, 23, 42, 0.09);
+      --radius: 14px;
+      --sidebar-w: 276px;
+    }
+
+    /* ===== 選用深色主題 ===== */
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-page: #0f172a;
+      --bg-elev: #111a2e;
+      --bg-card: #131e34;
+      --bg-subtle: #0f172a;
+      --bg-code: #080d19;
+      --bg-code-head: #162238;
+      --bg-prompt: rgba(56, 189, 248, 0.1);
+      --border: rgba(148, 163, 184, 0.2);
+      --border-strong: rgba(56, 189, 248, 0.45);
+      --text: #cbd5e1;
+      --text-muted: #94a3b8;
+      --text-strong: #f8fafc;
+      --code-text: #e2e8f0;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --accent-2: #818cf8;
+      --accent-2-soft: rgba(129, 140, 248, 0.18);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --orange: #fb923c;
+      --orange-soft: rgba(251, 146, 60, 0.15);
+      --shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
+      --shadow-hover: 0 12px 30px rgba(2, 6, 23, 0.5);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      min-height: 100vh;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ===== Layout ===== */
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      overflow-y: auto;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      letter-spacing: 0.6px;
+      flex-shrink: 0;
+    }
+
+    .brand-title { font-size: 14px; font-weight: 800; color: var(--text-strong); line-height: 1.3; }
+    .brand-sub { font-size: 11.5px; color: var(--text-muted); }
+
+    .toc-group-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-muted);
+      margin: 4px 8px;
+      font-weight: 700;
+    }
+
+    .toc-nav { display: flex; flex-direction: column; gap: 3px; }
+
+    .toc-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+      border-left: 3px solid transparent;
+    }
+
+    .toc-link:hover {
+      background: var(--accent-soft);
+      color: var(--text-strong);
+      text-decoration: none;
+    }
+
+    .toc-link.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      border-left-color: var(--accent);
+    }
+
+    .sidebar-actions {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-outline {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-strong);
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* ===== Main ===== */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 28px 40px 84px;
+      max-width: 1260px;
+    }
+
+    /* ===== Hero ===== */
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: 18px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      letter-spacing: 0.4px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(23px, 2.8vw, 32px);
+      line-height: 1.28;
+      color: var(--text-strong);
+    }
+
+    .hero p {
+      margin: 0 0 16px;
+      color: var(--text);
+      font-size: 15px;
+      max-width: 920px;
+    }
+
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12.5px; }
+
+    .meta-pill {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 999px;
+      color: var(--text-strong);
+      font-weight: 500;
+    }
+
+    /* ===== Stats Grid ===== */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 700; margin-bottom: 4px; }
+    .stat-value { font-size: 26px; font-weight: 800; color: var(--text-strong); line-height: 1.15; }
+    .stat-sub { font-size: 12px; color: var(--accent); margin-top: 5px; font-weight: 600; }
+
+    /* ===== Panorama Flowchart ===== */
+    .flow-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+      scroll-margin-top: 84px;
+    }
+
+    .flow-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .flow-head h2 { margin: 0; font-size: 18px; color: var(--text-strong); }
+    .flow-hint { font-size: 12.5px; color: var(--text-muted); }
+
+    .flow-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 8px;
+    }
+
+    .flow-svg { width: 100%; min-width: 860px; height: auto; display: block; }
+    .flow-node { cursor: pointer; transition: transform 0.15s ease, filter 0.15s ease; }
+    .flow-node:hover { filter: drop-shadow(0 5px 10px rgba(2, 132, 199, 0.22)); }
+    .flow-node:hover rect { stroke-width: 2.5; }
+
+    /* ===== Filter Bar ===== */
+    .filter-bar {
+      position: sticky;
+      top: 10px;
+      z-index: 30;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 26px;
+      box-shadow: var(--shadow);
+    }
+
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .filter-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+
+    /* ===== Sections & Cards ===== */
+    .phase-section { margin-bottom: 38px; scroll-margin-top: 84px; }
+    .phase-section.hidden { display: none; }
+
+    .section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .section-header h2 { margin: 0; font-size: 21px; color: var(--text-strong); }
+
+    .phase-tag {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 8px;
+      letter-spacing: 0.4px;
+    }
+
+    .tag-blue { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--border-strong); }
+    .tag-purple { background: var(--accent-2-soft); color: var(--accent-2); border: 1px solid rgba(79, 70, 229, 0.32); }
+    .tag-green { background: var(--green-soft); color: var(--green); border: 1px solid rgba(5, 150, 105, 0.32); }
+    .tag-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(180, 83, 9, 0.28); }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h3 {
+      margin: 0 0 12px;
+      font-size: 16.5px;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ===== Prompt Box (實際下達的提示詞原文) ===== */
+    .prompt-box {
+      background: var(--bg-prompt);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin: 10px 0 14px;
+    }
+
+    .prompt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .prompt-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.4px;
+    }
+
+    .prompt-text {
+      margin: 0;
+      font-size: 13.8px;
+      font-weight: 600;
+      color: var(--text-strong);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+    }
+
+    .prompt-sub {
+      margin-top: 6px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* ===== Code Block + Copy ===== */
+    .code-wrap {
+      margin: 10px 0 14px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      background: var(--bg-code-head);
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-strong);
+      font-weight: 600;
+      font-family: Consolas, "Cascadia Code", monospace;
+    }
+
+    .copy-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-strong);
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .copy-btn.copied { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+
+    pre {
+      margin: 0;
+      padding: 13px 15px;
+      overflow-x: auto;
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 12.8px;
+      line-height: 1.6;
+      color: var(--code-text);
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 0.9em;
+      background: var(--bg-code);
+      color: var(--text-strong);
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+
+    pre code { background: transparent; padding: 0; border: none; color: inherit; }
+
+    /* ===== Grids & Mini Boxes ===== */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+
+    .mini-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .mini-box strong { display: block; color: var(--text-strong); margin-bottom: 6px; font-size: 14px; }
+    .mini-box p, .mini-box ul { margin: 0; font-size: 13.2px; color: var(--text); }
+
+    ul.clean-list { margin: 6px 0; padding-left: 19px; }
+    ul.clean-list li { margin-bottom: 6px; font-size: 13.8px; }
+
+    /* ===== Timeline / Collapsible Iteration Cards ===== */
+    .timeline { position: relative; padding-left: 26px; margin-top: 12px; }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 9px;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      background: linear-gradient(180deg, #0284c7, #4f46e5, #059669);
+      opacity: 0.4;
+    }
+
+    .iter-card {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .iter-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-hover); }
+
+    .iter-card::before {
+      content: "";
+      position: absolute;
+      left: -22px;
+      top: 18px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .iter-header {
+      width: 100%;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-strong);
+      padding: 13px 18px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: inherit;
+    }
+
+    .iter-title-wrap { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .iter-num {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-2-soft);
+      color: var(--accent-2);
+    }
+    .iter-title { font-size: 14.5px; font-weight: 700; }
+    .iter-badge {
+      font-size: 11.5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 700;
+    }
+    .iter-chevron { font-size: 13px; color: var(--text-muted); transition: transform 0.2s ease; flex-shrink: 0; }
+    .iter-card.open .iter-chevron { transform: rotate(180deg); }
+
+    .iter-body { display: none; padding: 4px 18px 16px; border-top: 1px solid var(--border); background: var(--bg-subtle); }
+    .iter-card.open .iter-body { display: block; }
+
+    .tri-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .tri-box { padding: 12px 14px; border-radius: 9px; font-size: 13.3px; border: 1px solid var(--border); background: var(--bg-card); }
+    .tri-box.rc { background: var(--red-soft); border-color: rgba(220, 38, 38, 0.22); }
+    .tri-box.fx { background: var(--green-soft); border-color: rgba(5, 150, 105, 0.24); }
+    .tri-label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.4px; margin-bottom: 5px; display: block; }
+    .tri-box.rc .tri-label { color: var(--red); }
+    .tri-box.fx .tri-label { color: var(--green); }
+
+    /* ===== Tables ===== */
+    .table-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .search-input {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-strong);
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-size: 13px;
+      min-width: 260px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { font-size: 12px; color: var(--text-strong); font-weight: 700; background: var(--bg-subtle); white-space: nowrap; }
+    tr:hover td { background: var(--accent-soft); }
+
+    .mod-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+    .mod-core { background: var(--accent-soft); color: var(--accent); }
+    .mod-plc { background: var(--orange-soft); color: var(--orange); }
+    .mod-auto { background: var(--accent-2-soft); color: var(--accent-2); }
+    .mod-3d { background: var(--green-soft); color: var(--green); }
+    .mod-test { background: var(--amber-soft); color: var(--amber); }
+    .mod-doc { background: var(--bg-code); color: var(--text-muted); }
+
+    /* ===== Result Screenshots & Gallery + Lightbox ===== */
+    .result-figure {
+      margin: 10px 0 0;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .result-img-wrap {
+      position: relative;
+      overflow: hidden;
+      background: #0f172a;
+      cursor: zoom-in;
+    }
+
+    .result-img-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      transition: transform 0.22s ease;
+    }
+
+    .result-img-wrap:hover img { transform: scale(1.015); }
+
+    .zoom-badge {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .result-caption {
+      padding: 12px 16px;
+      font-size: 13.4px;
+      color: var(--text);
+      border-top: 1px solid var(--border);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .gallery-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .gallery-item:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .gallery-thumb {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      background: #0f172a;
+      cursor: zoom-in;
+    }
+
+    .gallery-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.22s ease;
+    }
+
+    .gallery-thumb:hover img { transform: scale(1.04); }
+
+    .gallery-meta {
+      padding: 12px 14px;
+      font-size: 12.8px;
+      color: var(--text);
+    }
+
+    .gallery-meta strong {
+      display: block;
+      font-size: 13.8px;
+      color: var(--text-strong);
+      margin-bottom: 4px;
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox-dialog {
+      max-width: min(1240px, 95vw);
+      max-height: 92vh;
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .lightbox-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      color: #0f172a;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .lightbox-close {
+      appearance: none;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 8px;
+      padding: 4px 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lightbox-close:hover { background: #fee2e2; border-color: #ef4444; color: #b91c1c; }
+
+    .lightbox-body {
+      overflow: auto;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-body img {
+      max-width: 100%;
+      max-height: 78vh;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+
+    .lightbox-cap {
+      padding: 10px 16px;
+      font-size: 13px;
+      color: #334155;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    @media (max-width: 960px) {
+      .gallery-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ===== Responsive & Print ===== */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    @media (max-width: 1060px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 860px) {
+      .mobile-bar { display: flex; }
+      .sidebar { transform: translateX(-100%); transition: transform 0.22s ease; }
+      .sidebar.open { transform: translateX(0); box-shadow: var(--shadow-hover); }
+      .main { margin-left: 0; padding: 18px 14px 64px; }
+      .grid-2, .tri-cols { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      .sidebar, .filter-bar, .mobile-bar, .copy-btn { display: none !important; }
+      .main { margin-left: 0 !important; max-width: 100% !important; padding: 0 !important; }
+      .iter-body { display: block !important; }
+      .card, .hero, .flow-card, .iter-card { box-shadow: none !important; break-inside: avoid; }
+    }
+
+    .footer {
+      margin-top: 34px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-bar">
+    <strong>FX3U · Vibe Coding 全紀錄</strong>
+    <button id="btn-mobile-menu" class="btn-outline" type="button">☰ 目錄</button>
+  </div>
+
+  <div class="layout">
+    <!-- 左側固定目錄導覽 -->
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <span class="brand-badge">FX3U</span>
+        <div>
+          <div class="brand-title">Vibe Coding 實戰全紀錄</div>
+          <div class="brand-sub">機電整合丙級第三題 · 2026-12-10</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="toc-group-title">歷程導覽</div>
+        <nav class="toc-nav">
+          <a class="toc-link active" href="#overview">📌 專案總覽與統計</a>
+          <a class="toc-link" href="#panorama-flow">🗺️ 全景開發流程圖</a>
+          <a class="toc-link" href="#results-gallery">📸 實機成果總覽畫廊</a>
+          <a class="toc-link" href="#strategy-guide">💡 Vibe Coding 策略選型</a>
+          <a class="toc-link" href="#phase-1">① 階段一：FX3U PLC 監控 (/plan)</a>
+          <a class="toc-link" href="#phase-2">② 階段二：機丙自動控制 (/grill-me)</a>
+          <a class="toc-link" href="#phase-2-debug">🔧 現場實機 8 回合除錯迭代</a>
+          <a class="toc-link" href="#phase-3">③ 階段三：3D 數位孿生 (/swarm)</a>
+          <a class="toc-link" href="#phase-3-visual">📷 實物照片 2 回合 3D 重構</a>
+          <a class="toc-link" href="#debug-tips">🛠️ 實體機台 Debug 五大心法</a>
+          <a class="toc-link" href="#engineering-deepdive">⚙️ 關鍵工程原理深度解說</a>
+          <a class="toc-link" href="#files-table">📁 全部產生檔案總表 (31)</a>
+          <a class="toc-link" href="#cli-cheatsheet">⌨️ 關鍵指令速查表</a>
+        </nav>
+      </div>
+
+      <div class="sidebar-actions">
+        <button id="btn-expand-all" class="btn-outline" type="button">展開全部迭代卡片</button>
+        <button id="btn-theme-toggle" class="btn-outline" type="button">🌙 切換深色模式</button>
+      </div>
+    </aside>
+
+    <!-- 主內容區 -->
+    <main class="main">
+      <!-- Hero -->
+      <section id="overview" class="hero">
+        <div class="hero-kicker">🚀 END-TO-END VIBE CODING CASE STUDY · 教學與作品集專版</div>
+        <h1>Vibe Coding 實戰全紀錄：實體三菱 FX3U PLC 監控 → 機電整合丙級第三題自動控制 → Three.js 3D 數位孿生</h1>
+        <p>
+          本頁完整收錄從零開始打造工業自動化軟體系統的真實歷程：完整保留每一階段與每一輪現場實機除錯<strong>實際下達的提示詞原文 (Prompt)</strong>、
+          <code>/plan</code>・<code>/grill-me</code>・<code>/swarm</code> 三種 AI 協作模式的策略選型、六大工業工程底層原理、以及最終 51/51 單元測試通過的完整交付清單。
+        </p>
+        <div class="hero-meta">
+          <a class="meta-pill" href="vibe_coding_full_archive.html" style="background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 700;">📖 開啟 100% 完整對話與 CoT 檔案庫 (vibe_coding_full_archive.html)</a>
+          <span class="meta-pill">💻 .NET 10 (net10.0-windows) / WinForms / xUnit</span>
+          <span class="meta-pill">🔌 三菱 FX3U 程式口協定 (9600, 7, Even, 1)</span>
+          <span class="meta-pill">🧊 Three.js 0.170.0 + WebSocket (localhost:5088)</span>
+          <span class="meta-pill">📦 GitHub: <a href="https://github.com/echomanrido/115_AI01_fx3u_mech03" target="_blank" rel="noopener">echomanrido/115_AI01_fx3u_mech03</a></span>
+        </div>
+      </section>
+
+      <!-- 總覽統計卡片 -->
+      <section class="stats-grid" aria-label="專案統計指標">
+        <div class="stat-card">
+          <div class="stat-label">核心開發階段</div>
+          <div class="stat-value">3 大階段</div>
+          <div class="stat-sub">/plan → /grill-me → /swarm</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">產出專案檔案</div>
+          <div class="stat-value">31 檔</div>
+          <div class="stat-sub">C# / Web3D / 測試 / 技術文件</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">自動化單元測試</div>
+          <div class="stat-value">51 / 51</div>
+          <div class="stat-sub">Release 0 警告 · 0 錯誤</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">實機除錯與實物迭代</div>
+          <div class="stat-value">10 回合</div>
+          <div class="stat-sub">8 次實機除錯 + 2 次實物 3D 重構</div>
+        </div>
+      </section>
+
+      <!-- ==================== 完整全景流程圖 (互動式 SVG) ==================== -->
+      <section id="panorama-flow" class="flow-card">
+        <div class="flow-head">
+          <h2>🗺️ Vibe Coding 全景開發流程圖（可點擊節點直接跳轉章節）</h2>
+          <span class="flow-hint">純 SVG 向量繪製 · 零外部相依 · 點擊任一節點平滑捲動至詳解</span>
+        </div>
+
+        <div class="flow-svg-wrap">
+          <svg class="flow-svg" viewBox="0 0 1120 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vibe Coding 全景開發流程圖">
+            <defs>
+              <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+              </marker>
+              <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+              </marker>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+              </marker>
+              <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+              </marker>
+            </defs>
+
+            <!-- 背景分區框 -->
+            <rect x="14" y="14" width="246" height="392" rx="14" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.5" />
+            <text x="137" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#0369a1">階段一 · /plan</text>
+
+            <rect x="278" y="14" width="330" height="392" rx="14" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1.5" />
+            <text x="443" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#4338ca">階段二 · /grill-me + 現場實機</text>
+
+            <rect x="626" y="14" width="332" height="392" rx="14" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5" />
+            <text x="792" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#047857">階段三 · /swarm 多代理協作</text>
+
+            <rect x="974" y="14" width="132" height="392" rx="14" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" />
+            <text x="1040" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#b45309">最終交付</text>
+
+            <!-- ===== 階段一節點 ===== -->
+            <g class="flow-node" data-jump="#phase-1">
+              <rect x="30" y="56" width="214" height="58" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
+              <text x="137" y="79" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">📄 需求 Step1</text>
+              <text x="137" y="99" text-anchor="middle" font-size="11.5" fill="#475569">FX3U 程式口協定 &amp; 抓出筆誤</text>
+            </g>
+            <line x1="137" y1="114" x2="137" y2="144" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-blue)" />
+
+            <g class="flow-node" data-jump="#phase-1">
+              <rect x="30" y="148" width="214" height="92" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.8" />
+              <text x="137" y="172" text-anchor="middle" font-size="13" font-weight="800" fill="#0369a1">實體 FX3U PLC 監控</text>
+              <text x="137" y="193" text-anchor="middle" font-size="11.5" fill="#334155">WinForms + Serial (9600,7,E,1)</text>
+              <text x="137" y="211" text-anchor="middle" font-size="11.5" fill="#334155">X0~X17 / Y0~Y17 + 內建模擬器</text>
+              <text x="137" y="229" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">✓ 39/39 測試 · 0 警告</text>
+            </g>
+            <line x1="137" y1="240" x2="137" y2="274" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-blue)" />
+
+            <g class="flow-node" data-jump="#phase-1">
+              <rect x="30" y="278" width="214" height="66" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
+              <text x="137" y="302" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">🏷️ Git v1.0-plc-monitor</text>
+              <text x="137" y="322" text-anchor="middle" font-size="11.5" fill="#475569">.gitignore + Push GitHub main</text>
+            </g>
+
+            <!-- 跨階段箭頭 1 → 2 -->
+            <path d="M 244 194 L 266 194 L 266 85 L 292 85" fill="none" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arrow-purple)" />
+
+            <!-- ===== 階段二節點 ===== -->
+            <g class="flow-node" data-jump="#phase-2">
+              <rect x="296" y="56" width="294" height="62" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6" />
+              <text x="443" y="79" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">🗣️ 需求 Step2 → /grill-me 三輪訪談</text>
+              <text x="443" y="99" text-anchor="middle" font-size="11.5" fill="#475569">C# 主控 · 雙頁籤 · Y3+Y4=0° · 保持閥</text>
+            </g>
+            <line x1="443" y1="118" x2="443" y2="146" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow-purple)" />
+
+            <g class="flow-node" data-jump="#phase-2">
+              <rect x="296" y="150" width="294" height="72" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.8" />
+              <text x="443" y="174" text-anchor="middle" font-size="13" font-weight="800" fill="#4338ca">Mech03Controller 狀態機</text>
+              <text x="443" y="194" text-anchor="middle" font-size="11.5" fill="#334155">差異輸出同步 · 實體/軟體雙面板</text>
+              <text x="443" y="212" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">✓ 46/46 測試 · WFO1000 修正</text>
+            </g>
+            <line x1="443" y1="222" x2="443" y2="250" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow-purple)" />
+
+            <g class="flow-node" data-jump="#phase-2-debug">
+              <rect x="296" y="254" width="294" height="134" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="1.8" />
+              <text x="443" y="277" text-anchor="middle" font-size="12.5" font-weight="800" fill="#b91c1c">🔧 8 回合現場實機除錯迭代</text>
+              <text x="443" y="297" text-anchor="middle" font-size="11.3" fill="#334155">#1~#3 復歸診斷 / 獨立視窗 / 高 DPI 改版</text>
+              <text x="443" y="315" text-anchor="middle" font-size="11.3" fill="#334155">#4~#5 原點防抖 / 196ms 凸輪慣性鎖存</text>
+              <text x="443" y="333" text-anchor="middle" font-size="11.3" fill="#334155">#6~#7 15ms 極速 s1 脈波 / 推料開口專測</text>
+              <text x="443" y="351" text-anchor="middle" font-size="11.3" fill="#334155">#8 官方 SFC (1~13/22~25) 向量反白</text>
+              <text x="443" y="372" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">✓ 49/49 單元測試通過</text>
+            </g>
+
+            <!-- 跨階段箭頭 2 → 3 -->
+            <path d="M 590 186 L 614 186 L 614 85 L 640 85" fill="none" stroke="#059669" stroke-width="2.2" marker-end="url(#arrow-green)" />
+
+            <!-- ===== 階段三節點 (Swarm 並行分支) ===== -->
+            <g class="flow-node" data-jump="#phase-3">
+              <rect x="644" y="56" width="296" height="54" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.6" />
+              <text x="792" y="78" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">🤖 需求 Step3 → /swarm 啟動</text>
+              <text x="792" y="97" text-anchor="middle" font-size="11.3" fill="#475569">多代理並行開發 + 獨立驗證</text>
+            </g>
+
+            <!-- 分支線 -->
+            <line x1="792" y1="110" x2="792" y2="124" stroke="#059669" stroke-width="1.8" />
+            <line x1="696" y1="124" x2="888" y2="124" stroke="#059669" stroke-width="1.8" />
+            <line x1="696" y1="124" x2="696" y2="140" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-green)" />
+            <line x1="792" y1="124" x2="792" y2="140" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-green)" />
+            <line x1="888" y1="124" x2="888" y2="140" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-green)" />
+
+            <g class="flow-node" data-jump="#phase-3">
+              <rect x="644" y="144" width="94" height="84" rx="9" fill="#ffffff" stroke="#059669" stroke-width="1.5" />
+              <text x="691" y="166" text-anchor="middle" font-size="11.5" font-weight="800" fill="#047857">bridge-dev</text>
+              <text x="691" y="185" text-anchor="middle" font-size="10.5" fill="#334155">HttpListener</text>
+              <text x="691" y="201" text-anchor="middle" font-size="10.5" fill="#334155">WebSocket</text>
+              <text x="691" y="217" text-anchor="middle" font-size="10.5" fill="#334155">:5088 廣播</text>
+            </g>
+
+            <g class="flow-node" data-jump="#phase-3">
+              <rect x="745" y="144" width="94" height="84" rx="9" fill="#ffffff" stroke="#059669" stroke-width="1.5" />
+              <text x="792" y="166" text-anchor="middle" font-size="11.5" font-weight="800" fill="#047857">threejs-dev</text>
+              <text x="792" y="185" text-anchor="middle" font-size="10.5" fill="#334155">Three.js 3D</text>
+              <text x="792" y="201" text-anchor="middle" font-size="10.5" fill="#334155">虛實同動 +</text>
+              <text x="792" y="217" text-anchor="middle" font-size="10.5" fill="#334155">單純模擬</text>
+            </g>
+
+            <g class="flow-node" data-jump="#phase-3">
+              <rect x="846" y="144" width="94" height="84" rx="9" fill="#ffffff" stroke="#059669" stroke-width="1.5" />
+              <text x="893" y="166" text-anchor="middle" font-size="11.5" font-weight="800" fill="#047857">verifier</text>
+              <text x="893" y="185" text-anchor="middle" font-size="10.5" fill="#334155">JSON 核對</text>
+              <text x="893" y="201" text-anchor="middle" font-size="10.5" fill="#334155">WS 測試 +</text>
+              <text x="893" y="217" text-anchor="middle" font-size="10.5" fill="#334155">MD 文件</text>
+            </g>
+
+            <!-- 匯聚線 -->
+            <line x1="696" y1="228" x2="696" y2="246" stroke="#059669" stroke-width="1.8" />
+            <line x1="792" y1="228" x2="792" y2="246" stroke="#059669" stroke-width="1.8" />
+            <line x1="888" y1="228" x2="888" y2="246" stroke="#059669" stroke-width="1.8" />
+            <line x1="696" y1="246" x2="888" y2="246" stroke="#059669" stroke-width="1.8" />
+            <line x1="792" y1="246" x2="792" y2="266" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+
+            <g class="flow-node" data-jump="#phase-3-visual">
+              <rect x="644" y="270" width="296" height="118" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.8" />
+              <text x="792" y="294" text-anchor="middle" font-size="12.5" font-weight="800" fill="#047857">📷 2 回合實物照片 3D 重構</text>
+              <text x="792" y="315" text-anchor="middle" font-size="11.3" fill="#334155">① 1:1.75 銀色鋁件 / 黃色塑件 (深凹槽+盲孔)</text>
+              <text x="792" y="334" text-anchor="middle" font-size="11.3" fill="#334155">② 紅色階梯「一高一低」雙吸盤旋轉頭</text>
+              <text x="792" y="353" text-anchor="middle" font-size="11.3" fill="#334155">U 型鋁合金定位治具 + 正前方不鏽鋼斜坡</text>
+              <text x="792" y="374" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">✓ node --check 0 語法錯誤</text>
+            </g>
+
+            <!-- 跨階段箭頭 3 → 終點 -->
+            <line x1="940" y1="328" x2="984" y2="328" stroke="#64748b" stroke-width="2.2" marker-end="url(#arrow-slate)" />
+
+            <!-- ===== 最終交付節點 ===== -->
+            <g class="flow-node" data-jump="#files-table">
+              <rect x="986" y="102" width="108" height="270" rx="12" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+              <text x="1040" y="138" text-anchor="middle" font-size="22">🏆</text>
+              <text x="1040" y="168" text-anchor="middle" font-size="13" font-weight="800" fill="#b45309">完美交付</text>
+              <text x="1040" y="198" text-anchor="middle" font-size="12" font-weight="700" fill="#059669">51 / 51</text>
+              <text x="1040" y="216" text-anchor="middle" font-size="11" fill="#334155">單元測試通過</text>
+              <text x="1040" y="246" text-anchor="middle" font-size="12" font-weight="700" fill="#0284c7">0 警告 0 錯</text>
+              <text x="1040" y="264" text-anchor="middle" font-size="11" fill="#334155">Release 建置</text>
+              <text x="1040" y="294" text-anchor="middle" font-size="12" font-weight="700" fill="#4f46e5">31 核心檔</text>
+              <text x="1040" y="312" text-anchor="middle" font-size="11" fill="#334155">程式 + 測試 +</text>
+              <text x="1040" y="328" text-anchor="middle" font-size="11" fill="#334155">完整技術文件</text>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ==================== 三階段實機成果總覽畫廊 ==================== -->
+      <section id="results-gallery" class="flow-card">
+        <div class="flow-head">
+          <h2>📸 三階段實機執行結果總覽畫廊</h2>
+          <span class="flow-hint">點擊任意實機截圖可開啟放大燈箱 (Lightbox)，支援簡報投影檢視細節</span>
+        </div>
+        <div class="gallery-grid">
+          <div class="gallery-item">
+            <div class="gallery-thumb lightbox-trigger" data-src="images/result_step1_io.jpg" data-title="階段一實機成果 — 實體三菱 FX3U PLC I/O 監控" data-caption="實機連線 COM3 (9600, 7, Even, 1)，32 點 X/Y 圓形指示燈與 16 點 Y 強制切換按鈕完整響應式顯示（X1, X2, X14, X17 與 Y17 ON 亮綠燈）。">
+              <img src="images/result_step1_io.jpg" alt="階段一實機成果：實體 FX3U PLC 監控畫面" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大</span>
+            </div>
+            <div class="gallery-meta">
+              <strong>① 階段一：FX3U I/O 監控 (COM3)</strong>
+              32 點 X/Y 燈號與 16 點 Y 強制按鈕，實機連線即時綠燈回饋。
+            </div>
+          </div>
+
+          <div class="gallery-item">
+            <div class="gallery-thumb lightbox-trigger" data-src="images/result_step2_auto.jpg" data-title="階段二實機成果 — 機丙第三題自動控制流程" data-caption="實機連線啟動自動控制，完整呈現推料開口專測、COS1/COS2/ST-RST/EMS/三色燈軟體面板、官方 SFC 步序 1~13 追蹤清單、下方 9 顆機構感測器燈號與通訊紀錄。">
+              <img src="images/result_step2_auto.jpg" alt="階段二實機成果：機丙第三題自動控制畫面" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大</span>
+            </div>
+            <div class="gallery-meta">
+              <strong>② 階段二：機丙第三題自動控制</strong>
+              軟體控制面板、推料開口專測、官方 SFC 步序 1~13 與感測器監控。
+            </div>
+          </div>
+
+          <div class="gallery-item">
+            <div class="gallery-thumb lightbox-trigger" data-src="images/result_step3_3d_twin.jpg" data-title="階段三實機成果 — Three.js 3D 數位孿生虛實同動" data-caption="透過 ws://localhost:5088/ws（WS 已連線）與實體 FX3U PLC 即時虛實同動，同步執行至步序 5 升降馬達 R1 下降 (d1)，清楚呈現紅色階梯雙吸盤對準銀色金屬工件、後方倉匣黃色塑膠工件、左側端子台、不鏽鋼出料斜坡與左右雙側 SFC / I/O HUD。">
+              <img src="images/result_step3_3d_twin.jpg" alt="階段三實機成果：Three.js 3D 數位孿生虛實同動畫面" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大</span>
+            </div>
+            <div class="gallery-meta">
+              <strong>③ 階段三：3D 數位孿生虛實同動</strong>
+              WS 即時同步至步序 5，呈現紅色階梯雙吸盤與銀/黃實物工件。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== Vibe Coding 策略選型解說 ==================== -->
+      <section id="strategy-guide" class="phase-section" data-cat="all-only">
+        <div class="section-header">
+          <span class="phase-tag tag-blue">方法論</span>
+          <h2>💡 為什麼三階段分別選用 <code>/plan</code>、<code>/grill-me</code>、<code>/swarm</code>？</h2>
+        </div>
+        <div class="grid-3">
+          <div class="card" style="margin-bottom:0;">
+            <h3>1️⃣ 階段一選用 <code>/plan</code></h3>
+            <p style="font-size:13.5px; margin:0;">
+              <strong>適用情境：</strong>通訊協定與點位規格明確（FX3U 程式口 Hex 封包、Checksum、32 筆 Y 指令皆有標準）。<br />
+              <strong>帶來效益：</strong>先產出 <code>implementation_plan.md</code> 核對協定與架構分層，在寫第一行程式前就先抓出需求檔第 30 行的位元筆誤，避免重工。
+            </p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <h3>2️⃣ 階段二選用 <code>/grill-me</code></h3>
+            <p style="font-size:13.5px; margin:0;">
+              <strong>適用情境：</strong>涉及實體氣壓缸、急停安全保護、吸盤斷電保持、Y3+Y4 特殊 0° 邏輯等高風險歧義。<br />
+              <strong>帶來效益：</strong>由 AI 主動發起三輪結構化訪談，將所有隱含的機構安全邊界條件逐一釐清並寫入 <code>step2_spec.md</code>，上機測試零撞機風險。
+            </p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <h3>3️⃣ 階段三選用 <code>/swarm</code></h3>
+            <p style="font-size:13.5px; margin:0;">
+              <strong>適用情境：</strong>工作自然切分為「C# WebSocket 後端」「Three.js 3D 前端」「整合測試與文件」三個獨立邊界。<br />
+              <strong>帶來效益：</strong>透過共用 JSON Schema 契約讓 3 位專業代理同時開發與獨立交叉驗證，大幅縮短開發時間且零介面衝突。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 階段篩選列 -->
+      <div class="filter-bar">
+        <div class="filter-pills" role="group" aria-label="階段篩選">
+          <button class="filter-btn active" type="button" data-filter="all">全部顯示</button>
+          <button class="filter-btn" type="button" data-filter="phase1">階段一：FX3U 監控</button>
+          <button class="filter-btn" type="button" data-filter="phase2">階段二：自動控制 & 除錯</button>
+          <button class="filter-btn" type="button" data-filter="phase3">階段三：3D 數位孿生</button>
+          <button class="filter-btn" type="button" data-filter="debugtips">Debug 五大心法</button>
+          <button class="filter-btn" type="button" data-filter="deepdive">工程原理深度解說</button>
+          <button class="filter-btn" type="button" data-filter="ref">檔案總表 & 指令速查</button>
+        </div>
+        <span style="font-size:12px; color:var(--text-muted);">點擊各除錯卡片可展開／收合細節</span>
+      </div>
+
+      <!-- ==================== 階段一 ==================== -->
+      <section id="phase-1" class="phase-section" data-cat="phase1">
+        <div class="section-header">
+          <span class="phase-tag tag-blue">階段一 · /plan</span>
+          <h2>實體三菱 PLC FX3U 監控系統</h2>
+        </div>
+
+        <div class="card">
+          <h3>🎯 階段一初始提示詞與設計共識</h3>
+          <div class="prompt-box">
+            <div class="prompt-top">
+              <span class="prompt-label">💬 實際下達的提示詞 (Prompt 原文)</span>
+              <button class="copy-btn copy-prompt" type="button">複製</button>
+            </div>
+            <p class="prompt-text">@[需求/Step1.機丙機台監控_FX3U.txt] /plan 請參考檔案。過程和產生md檔存在md資料夾。</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="mini-box">
+              <strong>系統架構與 UI 決策</strong>
+              <ul class="clean-list">
+                <li><strong>開發環境</strong>：Windows / .NET SDK <code>10.0.401</code> / Visual Studio 2026 / WinForms (<code>net10.0-windows</code>)。</li>
+                <li><strong>連線與輪詢</strong>：COM Port 選擇（參數鎖定 <code>9600, 7, Even, 1</code>）+ 自動定時輪詢（預設 200ms）+ 內建模擬器無硬體測試模式。</li>
+                <li><strong>獨立通訊分層</strong>：設計 <code>IFx3uPlcClient</code> 介面，實作 <code>Fx3uSerialClient</code> 與 <code>Fx3uSimulatorClient</code>，方便未來擴充或單元測試。</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>協定核對與需求筆誤修正</strong>
+              <ul class="clean-list">
+                <li>讀取 <code>Y0~Y17</code>：<code>02 30 30 30 41 30 30 32 03 36 36</code></li>
+                <li>讀取 <code>X0~X17</code>：<code>02 30 30 30 38 30 30 32 03 35 44</code></li>
+                <li>強制 <code>Y0~Y17</code> ON/OFF 共 32 筆指令（位址 <code>0500h~050Fh</code> 低位元組在前）全數通過單元測試比對。</li>
+                <li><strong>抓出需求檔第 30 行筆誤</strong>：<code>0x5 (0101₂)</code> 對應 <code>X4</code> 與 <code>X6</code>（非原文誤植之 X7），程式採標準位元權重實作。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>⚙️ 階段一建置驗證與 Git 版本控管</h3>
+          <div class="code-wrap">
+            <div class="code-head">
+              <span>PowerShell — 建立解決方案、安裝 System.IO.Ports、建置與 39 項測試</span>
+              <button class="copy-btn" type="button">複製</button>
+            </div>
+            <pre><code>dotnet --info
+dotnet new sln -n Fx3uMonitor
+dotnet new winforms -n Fx3uMonitor -f net10.0-windows
+dotnet new xunit -n Fx3uMonitor.Tests -f net10.0-windows
+dotnet add Fx3uMonitor/Fx3uMonitor.csproj package System.IO.Ports
+dotnet build Fx3uMonitor.slnx          # 修正 MainForm.Designer.cs #nullable enable → 0 警告 0 錯誤
+dotnet test Fx3uMonitor.slnx --no-build # 通過 39 / 失敗 0 / 總計 39</code></pre>
+          </div>
+
+          <div class="prompt-box">
+            <div class="prompt-top">
+              <span class="prompt-label">💬 實際下達的提示詞 — Git 版本控管 (Prompt 原文)</span>
+              <button class="copy-btn copy-prompt" type="button">複製</button>
+            </div>
+            <p class="prompt-text">請建立標準 Visual Studio C# .gitignore（排除 bin/、obj/、.vs/、*.user），初始化 Git，提交階段一版本（commit message: "feat: Mitsubishi FX3U WinForms monitor with serial protocol class"），打標籤 v1.0-plc-monitor，並推送至我的 GitHub 倉庫 https://github.com/echomanrido/115_AI01_fx3u_mech03。</p>
+          </div>
+
+          <div class="code-wrap">
+            <div class="code-head">
+              <span>Git — 初始化倉庫、提交 v1.0-plc-monitor 並推送遠端</span>
+              <button class="copy-btn" type="button">複製</button>
+            </div>
+            <pre><code>git init -b main
+git add .
+git commit -m "feat: Mitsubishi FX3U WinForms monitor with serial protocol class"
+git tag -a v1.0-plc-monitor -m "Step 1: FX3U WinForms Monitor & Simulator"
+git remote add origin https://github.com/echomanrido/115_AI01_fx3u_mech03.git
+git push -u origin main
+git push origin v1.0-plc-monitor</code></pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📸 階段一實機執行結果</h3>
+          <figure class="result-figure">
+            <div class="result-img-wrap lightbox-trigger" data-src="images/result_step1_io.jpg" data-title="階段一實機執行結果 — 實體三菱 FX3U PLC 監控" data-caption="實機連線 COM3 (9600, 7, Even, 1)，32 點 X/Y 圓形指示燈與 16 點 Y 強制切換按鈕完整響應式顯示（X1, X2, X14, X17 與 Y17 ON 亮綠燈）。">
+              <img src="images/result_step1_io.jpg" alt="階段一實機執行結果：實體 FX3U PLC COM3 連線監控" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大檢視</span>
+            </div>
+            <figcaption class="result-caption">
+              <strong>實機連線驗證：</strong>成功透過 <code>COM3 (9600, 7, Even, 1)</code> 連線實體三菱 FX3U PLC，32 點 X/Y 圓形指示燈與 16 點 Y 強制切換按鈕在高 DPI 螢幕下完整響應式顯示（畫面即時回讀 <code>X1, X2, X14, X17</code> 與 <code>Y17</code> 為 ON 並亮起綠燈）。
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ==================== 階段二 ==================== -->
+      <section id="phase-2" class="phase-section" data-cat="phase2">
+        <div class="section-header">
+          <span class="phase-tag tag-purple">階段二 · /grill-me</span>
+          <h2>機電整合丙級第三題自動控制流程與現場實機除錯</h2>
+        </div>
+
+        <div class="card">
+          <h3>🗣️ 三輪深度訪談規格對齊（<code>/grill-me</code>）</h3>
+          <div class="prompt-box">
+            <div class="prompt-top">
+              <span class="prompt-label">💬 實際下達的提示詞 (Prompt 原文)</span>
+              <button class="copy-btn copy-prompt" type="button">複製</button>
+            </div>
+            <p class="prompt-text">/grill-me @[需求/Step2.機丙_第三題_動作流程.txt]</p>
+          </div>
+
+          <div class="grid-3">
+            <div class="mini-box">
+              <strong>第一輪訪談：架構與控制權</strong>
+              <ul class="clean-list">
+                <li><strong>主控端</strong>：由 C# 擔任主控狀態機（讀 X → 運算 → 差異強制寫入 Y），無需改寫 PLC 階梯圖。</li>
+                <li><strong>介面整合</strong>：採雙頁籤保留 Step 1 手動監控，自動模式啟動時鎖定手動 Y 按鈕防誤觸。</li>
+                <li><strong>操作面板</strong>：同時支援實體面板 (<code>X13~X17</code>) 與軟體控制面板。</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>第二輪訪談：實機硬體行為</strong>
+              <ul class="clean-list">
+                <li><strong>迴轉缸 0°</strong>：實機 <code>Y2</code> 無功能，轉至 0° 排料必須 <strong><code>Y3+Y4</code> 同時 ON</strong>。</li>
+                <li><strong>方向對應</strong>：<code>X10=ON → +90° (Y3)</code>、<code>X10=OFF → -90° (Y4)</code>。</li>
+                <li><strong>真空吸盤</strong>：雙線圈保持閥 (<code>Y5</code> 吸 / <code>Y6</code> 放)，急停斷電自然保持工件不掉落。</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>第三輪訪談：安全與調機細節</strong>
+              <ul class="clean-list">
+                <li><strong>防撞復歸順序</strong>：先上升 <code>d0</code> → 縮推料 <code>a0</code> → 若吸盤有料先轉 0° 放氣 → 黃燈 0.5s 閃爍滿 3 秒。</li>
+                <li><strong>連續 4 件規則</strong>：運轉中切換模式無效，滿 4 件自動回待機。</li>
+                <li><strong>初版交付</strong>：新增 <code>Automation/*</code> 與 <code>Mech03ControllerTests.cs</code>，<strong>46/46 測試通過</strong>。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8 回合現場實機除錯 -->
+        <div id="phase-2-debug" class="card" style="scroll-margin-top:84px;">
+          <h3>🔧 現場實機 8 回合除錯迭代紀實（含全部真實 Prompt 原文）</h3>
+          <p style="font-size:13.5px; color:var(--text-muted); margin-top:0;">
+            每一回合皆為連接真實 FX3U 與實體機台後的即時回饋與精準修復，點擊卡片標題可展開／收合完整根因與解法：
+          </p>
+
+          <div class="timeline">
+            <!-- Iter 1 -->
+            <div class="iter-card open">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #1</span>
+                  <span class="iter-title">復歸流程只到步驟 2：強化即時感測器診斷訊息</span>
+                  <span class="iter-badge">診斷可視化</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">賦歸流程有問題。每次都只到步驟2。</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>步驟 2 等待原點條件時，畫面未即時列出四顆關鍵感測器數值，現場無法迅速辨識是推料後位 <code>X1</code>、升降上位 <code>X6</code> 還是真空開關 <code>X5</code> 異常。</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>強化 <code>Mech03Controller.HandleHoming</code> 步驟 2 狀態字串，即時顯示 <code>X0 / X1 / X6 / X5</code> 讀值，讓現場排錯一眼鎖定卡點。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iter 2 -->
+            <div class="iter-card">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #2</span>
+                  <span class="iter-title">獨立「動作流程監控視窗」同時監看四種模式全步驟</span>
+                  <span class="iter-badge">新增 WorkflowMonitorForm.cs</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">幫我增加一個功能。動作流程需要多一個視窗。包含: 賦歸，單一，連續，指定。條列出全部步驟。程式執行時，須明確指出在哪個步驟。</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>主介面空間須兼顧 I/O 燈號與面板，單一頁籤無法同時呈現復歸、單一、連續與指定功能全部步驟。</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>新增獨立非強制回應視窗 <code>WorkflowMonitorForm.cs</code>，2×2 條列四種模式全步驟，以 <code>▶</code>（執行藍底）、<code>⏸</code>（調機暫停橘底）、<code>✓</code>（完成綠字）、<code>⚠</code>（急停紅底）即時高亮。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iter 3 -->
+            <div class="iter-card">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #3</span>
+                  <span class="iter-title">高 DPI 螢幕 X/Y 燈號裁切：全面改寫響應式 TableLayoutPanel</span>
+                  <span class="iter-badge">附實機截圖 · DPI 修正</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞（附 2 張實機截圖）</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">X和Y燈號部分不見，請重新生成</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>WinForms 固定絕對座標在 Windows 125%/150% 高 DPI 縮放螢幕上，造成右側與底部指示燈溢出容器被裁切。</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>徹底重構 <code>MainForm.Designer.cs</code>，全面採用 <code>Dock=Fill</code> + 百分比 <code>TableLayoutPanel</code> + <code>AutoScaleMode.Dpi</code>，任何縮放比例皆完整顯示。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iter 4 -->
+            <div class="iter-card">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #4</span>
+                  <span class="iter-title">復歸完成又自動重頭跑：原點 3 次防抖 + 1 秒防重觸冷卻</span>
+                  <span class="iter-badge">47/47 測試</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">1. 復歸有完成，但是他又重頭開啟跑。</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>機械到達原點瞬間微動開關接點彈跳，加上操作按鈕殘留訊號，導致進入待機後立刻被誤判再度啟動復歸。</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>在 <code>Mech03Controller</code> 加入「原點連續 3 次取樣穩定防抖」與「復歸完成後 1 秒防重觸冷卻保護」，補齊單元測試至 47/47。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iter 5 -->
+            <div class="iter-card">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #5</span>
+                  <span class="iter-title">卡在 H5 無法進 H6：從實機 Log 抓出 196ms 凸輪馬達慣性滑過</span>
+                  <span class="iter-badge">48/48 測試</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞（三段連續對話 + 11:38~11:40 真實 Log）</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">① 只到H5，無法到H6
+② 沒有注意，請新增一個動作log。讓我可以複製。
+③ （貼上 11:38~11:40 完整真實動作 Log）</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>新增「一鍵複製動作 Log」取得毫秒級實機紀錄後，精準定位：直流凸輪馬達停機後因慣性繼續滑行約 <strong>196ms</strong>，微幅越過上位感測器 <code>X6 (d0)</code> 導致 <code>X6</code> 由 1 掉回 0！</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>加入 <code>_liftConfirmedAtTop</code> 上位容錯鎖存狀態並加快輪詢週期，一旦確實抵達上位即鎖存確認，徹底根治慣性過衝誤判（48/48 測試）。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iter 6 -->
+            <div class="iter-card">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #6</span>
+                  <span class="iter-title">開口左右判別永遠 -90°：15ms 極速連續讀取 X10 雙脈波計數 k</span>
+                  <span class="iter-badge">49/49 測試</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞（四段現場連續調校）</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">① 開口左右判斷有問題。每次都-90度。多一個明顯log，判斷開口朝左還是朝下。
+② 朝左朝右，判斷錯誤
+③ 都只判斷開口向左。(附 13:25 Log)
+④ 不要多等。是要讀快一點。看X10是否讀到兩次。</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>200ms 輪詢間隔遠慢於氣壓缸推料速度，直接錯過凹槽造成的「前實牆 ON → 凹槽缺口 OFF → 後實牆 ON」短暫谷底，導致每次只讀到 0 或 1 次訊號。</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>推料階段略過 <code>ReadY</code>，以 <strong>15ms 極速連續讀取 <code>X0~X17</code></strong> 統計 <code>X10 (s1)</code> 上升緣次數 <code>k</code>（<code>k≥2</code> 凹槽在左 -90° / <code>k=1</code> 凹槽在右 +90°），並印出醒目 <code>★【開口方向判別】</code> 紀錄（49/49 測試）。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iter 7 -->
+            <div class="iter-card">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #7</span>
+                  <span class="iter-title">新增橘色「推料開口專測」按鈕＋旋轉缸即時聯動確認</span>
+                  <span class="iter-badge">現場調機專測</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">① 多一個功能，專門測試推料缸，判斷開口朝左朝右
+② 推料開口判斷，旋轉缸要跟著動。</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>現場調校感測器距離與氣壓節流閥時，需要能脫離完整循環、快速反覆驗證推料與判向結果的專屬測試工具。</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>新增橘色「推料開口專測」按鈕：無 Timer 延遲極速取樣 <code>X10</code> 時間軸、自動驅動迴轉缸轉至對應 +90°/-90° 供目視驗證，確認後自動退料回正。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iter 8 -->
+            <div class="iter-card">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">回合 #8</span>
+                  <span class="iter-title">100% 對齊官方 SFC 流程圖並以向量畫布即時反白步序</span>
+                  <span class="iter-badge">SfcDiagramCanvas</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞（附官方 SFC 流程圖）</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">這是動作流程圖。當程式跑到哪一個步驟時。那個步驟請反白。</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">根因分析</span>純文字條列雖然清楚，但與機電整合丙級檢定官方 SFC 編號（<code>1~13</code>、分支 <code>4/4'</code>、兩處調機暫停點 <code>5#</code>/<code>10#</code>、急停/復歸 <code>22~25</code>）存在視覺對照落差。</div>
+                  <div class="tri-box fx"><span class="tri-label">修正方案</span>將 <code>Mech03Types</code>、<code>Mech03Controller</code> 與 <code>WorkflowMonitorForm</code> 100% 對齊官方 SFC 編號，並以 GDI+ 向量畫布 <code>SfcDiagramCanvas</code> 繪製官方 SFC 圖表、隨執行進度即時反白對應步序方塊。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📸 階段二實機執行結果</h3>
+          <figure class="result-figure">
+            <div class="result-img-wrap lightbox-trigger" data-src="images/result_step2_auto.jpg" data-title="階段二實機執行結果 — 機丙第三題自動控制流程" data-caption="實機連線啟動自動控制，完整呈現推料開口專測、COS1/COS2/ST-RST/EMS/三色燈軟體面板、官方 SFC 步序 1~13 追蹤清單、下方 9 顆機構感測器燈號與通訊紀錄。">
+              <img src="images/result_step2_auto.jpg" alt="階段二實機執行結果：機丙第三題自動控制介面" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大檢視</span>
+            </div>
+            <figcaption class="result-caption">
+              <strong>自動控制上機成果：</strong>實機連線啟動自動控制後，介面完整呈現橘色「推料開口專測」、<code>COS1 / COS2 / ST-RST / EMS</code> 與三色警示燈軟體面板、官方 SFC 步序 <code>1~13</code> 即時追蹤清單、下方 9 顆關鍵機構感測器燈號與底層通訊紀錄。
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ==================== 階段三 ==================== -->
+      <section id="phase-3" class="phase-section" data-cat="phase3">
+        <div class="section-header">
+          <span class="phase-tag tag-green">階段三 · /swarm</span>
+          <h2>Three.js 3D 數位孿生（虛實同動 ＋ 單純模擬）</h2>
+        </div>
+
+        <div class="card">
+          <h3>🤖 多代理 Swarm 並行協作與雙模式架構</h3>
+          <div class="prompt-box">
+            <div class="prompt-top">
+              <span class="prompt-label">💬 實際下達的提示詞 (Prompt 原文)</span>
+              <button class="copy-btn copy-prompt" type="button">複製</button>
+            </div>
+            <p class="prompt-text">/swarm @[需求/Step3.機丙_第三題_3D_three.js.txt]</p>
+          </div>
+
+          <div class="grid-3">
+            <div class="mini-box">
+              <strong>bridge-dev（C# 本機伺服器）</strong>
+              <p>零外部 NuGet 套件，直接使用 .NET 內建 <code>HttpListener</code> + <code>WebSockets</code> 建立 <code>DigitalTwinServer.cs</code> (<code>localhost:5088</code>) 與 15 欄位 camelCase <code>DigitalTwinStateDto.cs</code>，於 <code>MainForm</code> 整合「3D 數位孿生」按鈕與即時廣播。</p>
+            </div>
+            <div class="mini-box">
+              <strong>threejs-dev（Three.js 3D 前端）</strong>
+              <p>建立 <code>Web3D/index.html</code>、<code>style.css</code>、<code>mech03_scene.js</code>、<code>app.js</code>，支援 <strong>虛實同動 (Live)</strong>（WebSocket 自動重連 + <code>/api/state</code> 250ms 降級輪詢）與 <strong>單純模擬 (Sim)</strong>（離線完整 SFC + 手動單動 Jog）。</p>
+            </div>
+            <div class="mini-box">
+              <strong>verifier（獨立驗證與文件）</strong>
+              <p>100% 核對前後端 JSON Schema 與路由、新增 5 項 <code>DigitalTwinServerTests.cs</code>（使用動態空閒埠避免衝突），驗證 <strong>51/51 通過</strong>、Release 0 警告 0 錯誤，並撰寫 <code>md/step3_3d_twin.md</code>。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 回合實物照片視覺迭代 -->
+        <div id="phase-3-visual" class="card" style="scroll-margin-top:84px;">
+          <h3>📷 實物照片驅動：2 回合 3D 工件與機台機構精準重構</h3>
+          <div class="timeline">
+            <div class="iter-card open">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">視覺迭代 #1</span>
+                  <span class="iter-title">依真實工件照片升級 1:1.75 銀色金屬料與黃色塑膠料</span>
+                  <span class="iter-badge">附 2 張工件照片</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞（附 2 張工件照片）</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">更新工件照片。銀色: 金屬料。黃色: 塑膠料。</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">視覺對照差異</span>初版為簡化方形塊，與實體檢定工件「長方形扁平塊 + 一半圓角深凹槽黑底 + 另一半實心面中央圓形盲孔」存在明顯落差。</div>
+                  <div class="tri-box fx"><span class="tri-label">重構方案</span>依實物比例 <code>0.60 : 1.05 (1 : 1.75)</code> 重建帶倒角 3D 幾何，內嵌霧面黑底 (<code>#181A1F</code>) 與中央盲孔；實作拉絲銀鋁 (<code>#CFD6DE</code>) 與工業黃塑膠 (<code>#F5C419</code>) 材質，並新增 UI 三段材質選擇器。</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="iter-card open">
+              <button class="iter-header" type="button">
+                <span class="iter-title-wrap">
+                  <span class="iter-num">視覺迭代 #2</span>
+                  <span class="iter-title">依實體機台相對位置照片重構「紅色階梯形一高一低雙吸盤」</span>
+                  <span class="iter-badge">附 2 張機台相對位置照</span>
+                </span>
+                <span class="iter-chevron">▼</span>
+              </button>
+              <div class="iter-body">
+                <div class="prompt-box">
+                  <div class="prompt-top"><span class="prompt-label">💬 實際下達的提示詞（附 2 張實體機台與雙吸盤照片）</span><button class="copy-btn copy-prompt" type="button">複製</button></div>
+                  <p class="prompt-text">修正 01.實體圖_機台-工件_相對位置</p>
+                </div>
+                <div class="tri-cols">
+                  <div class="tri-box rc"><span class="tri-label">機構空間對照</span>實體機台由後 (<code>-Z</code>) 往前 (<code>+Z</code>) 推入定位治具，正前方直接銜接不鏽鋼 U 型出料斜坡，且旋轉頭為獨特的「紅色階梯形一高一低雙吸盤」同時吸住凹槽黑底與實心頂面。</div>
+                  <div class="tri-box fx"><span class="tri-label">重構方案</span>重構 <code>mech03_scene.js</code>：建置紅色陽極鋁合金階梯橫臂 + 2 顆彈簧緩衝吸盤 + 藍色 Y 型三通氣管、黑色底板與銀色 U 型鋁合金定位塊、左側 14 格端子台、正前方不鏽鋼斜坡，並將鏡頭校準至實體照片同款前上方視角。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📸 階段三實機執行結果（虛實同動 Live Sync）</h3>
+          <figure class="result-figure">
+            <div class="result-img-wrap lightbox-trigger" data-src="images/result_step3_3d_twin.jpg" data-title="階段三實機執行結果 — Three.js 3D 數位孿生虛實同動" data-caption="透過 ws://localhost:5088/ws（WS 已連線）與實體 FX3U PLC 即時虛實同動，同步執行至步序 5 升降馬達 R1 下降 (d1)，清楚呈現紅色階梯雙吸盤對準銀色金屬工件、後方倉匣黃色塑膠工件、左側端子台、不鏽鋼出料斜坡與左右雙側 SFC / I/O HUD。">
+              <img src="images/result_step3_3d_twin.jpg" alt="階段三實機執行結果：Three.js 3D 數位孿生虛實同動" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大檢視</span>
+            </div>
+            <figcaption class="result-caption">
+              <strong>3D 虛實同動成果：</strong>透過 <code>ws://localhost:5088/ws</code>（<code>WS 已連線</code>）與實體 FX3U PLC 即時虛實同動，畫面同步追蹤至<strong>步序 5 升降馬達 R1 下降 (<code>d1</code>)</strong>，清楚呈現紅色階梯雙吸盤精準對準銀色金屬工件、後方倉匣黃色塑膠工件、左側黑色端子台、正前方不鏽鋼出料斜坡，以及左右雙側 SFC 與 X/Y 即時 HUD。
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ==================== Vibe Coding 實體機台 Debug 五大心法 ==================== -->
+      <section id="debug-tips" class="phase-section" data-cat="debugtips">
+        <div class="section-header">
+          <span class="phase-tag tag-amber">實戰心法</span>
+          <h2>🛠️ Vibe Coding 實體機台 Debug 實戰技巧（五大心法）</h2>
+        </div>
+
+        <div class="card">
+          <p style="font-size:14px; margin:0 0 16px;">
+            當 AI 寫的程式開始控制<strong>真實氣壓缸、馬達與光電感測器</strong>時，單靠肉眼觀察或口頭描述「好像怪怪的」很難一次修好。以下總結本專案上機實測最有效的 <strong>5 個 Vibe Coding 除錯心法</strong>（點擊截圖可放大檢視）：
+          </p>
+
+          <!-- 技巧 1~3：帶實機工具截圖 -->
+          <div class="gallery-grid" style="margin-bottom:16px;">
+            <div class="gallery-item">
+              <div class="gallery-thumb lightbox-trigger" data-src="images/debug_step_window.jpg" data-title="Debug 技巧 1 — 獨立步驟監控視窗（2×2 四模式清單）" data-caption="先讓 AI 做出獨立步驟監控視窗，以 2×2 四區塊同時條列復歸、單一、連續、調機全部步驟，將黑箱狀態機徹底可視化，瞬間看出程式卡在 H1 或 H5。">
+                <img src="images/debug_step_window.jpg" alt="Debug 技巧 1：獨立步驟監控視窗（2×2 四模式清單）" loading="lazy" />
+                <span class="zoom-badge">🔍 點擊放大</span>
+              </div>
+              <div class="gallery-meta">
+                <strong>技巧 1：讓 AI 先做「獨立步驟監控視窗」</strong>
+                面對複雜狀態機，第一步不是盲改程式碼，而是先請 AI 做出 2×2 四模式步驟清單視窗，把黑箱邏輯完全可視化，上機瞬間就能看出卡在 <code>H1</code> 還是 <code>H5</code>。
+              </div>
+            </div>
+
+            <div class="gallery-item">
+              <div class="gallery-thumb lightbox-trigger" data-src="images/debug_sfc_highlight.jpg" data-title="Debug 技巧 2 — 貼上官方 SFC 圖升級成即時反白監控" data-caption="直接將機電整合丙級官方 SFC 動作流程圖貼給 AI，升級成向量畫布即時反白監控視窗，像三菱 GX Works2 一樣邊跑邊對照目前步序與暫停點。">
+                <img src="images/debug_sfc_highlight.jpg" alt="Debug 技巧 2：官方 SFC 動作流程圖即時反白監控" loading="lazy" />
+                <span class="zoom-badge">🔍 點擊放大</span>
+              </div>
+              <div class="gallery-meta">
+                <strong>技巧 2：貼上「官方 SFC 圖」做即時反白</strong>
+                直接把考題官方 SFC 流程圖丟給 AI，請它把步序編號與向量畫布 100% 對齊並即時反白目前步序，像 PLC <code>GX Works2</code> 一樣邊跑邊核對。
+              </div>
+            </div>
+
+            <div class="gallery-item">
+              <div class="gallery-thumb lightbox-trigger" data-src="images/debug_action_log.png" data-title="Debug 技巧 3 — 一鍵複製毫秒級動作 Log 餵回給 AI" data-caption="要求 AI 加上可一鍵複製的毫秒級動作 Log（含 prev -> next、Origin、X0~X17、Y0~Y17），把真實 Log 原文貼回給 AI，立刻揪出肉眼看不到的 196ms 凸輪慣性過衝與 X10 脈波時序問題。">
+                <img src="images/debug_action_log.png" alt="Debug 技巧 3：一鍵複製的毫秒級動作 Log 視窗" loading="lazy" />
+                <span class="zoom-badge">🔍 點擊放大</span>
+              </div>
+              <div class="gallery-meta">
+                <strong>技巧 3：要求「一鍵複製毫秒級動作 Log」</strong>
+                在 Log 中印出時間戳、<code>prev -&gt; next</code>、<code>Origin</code> 與 <code>X/Y</code> 狀態，出錯時直接複製貼回給 AI，立刻抓出肉眼完全看不到的 <strong>196ms 凸輪慣性過衝</strong>與 <code>X10</code> 脈波漏讀。
+              </div>
+            </div>
+          </div>
+
+          <!-- 技巧 4~5：實戰方法論卡片 -->
+          <div class="grid-2">
+            <div class="mini-box" style="border-left: 4px solid var(--orange); background: var(--orange-soft);">
+              <strong style="color: var(--orange);">技巧 4：建立獨立單體專測按鈕（隔離變數）</strong>
+              <p>
+                遇到 <code>X10 (s1)</code> 料件開口左右判別不穩定時，不要每次都從頭跑完整套復歸、推料、升降與吸盤流程！請 AI 獨立做一顆橘色<strong>「推料開口專測」</strong>按鈕（極速掃描 <code>X10</code> 時間軸＋同步聯動迴轉缸 ±90°），隔離變因後現場調校效率直接提升 10 倍。
+              </p>
+            </div>
+
+            <div class="mini-box" style="border-left: 4px solid var(--accent-2); background: var(--accent-2-soft);">
+              <strong style="color: var(--accent-2);">技巧 5：善用截圖與實物照片做多模態精準修正</strong>
+              <p>
+                遇到高 DPI 螢幕導致 X/Y 燈號裁切時，直接截圖回報 AI 就能秒懂佈局問題；打造 3D 數位孿生時，直接拍攝真實銀色鋁件／黃色塑件與機台「紅色階梯雙吸盤」相對位置照片給 AI，用視覺資訊取代千言萬語，一次重構就精準到位。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 六大關鍵工程原理深度解說 ==================== -->
+      <section id="engineering-deepdive" class="phase-section" data-cat="deepdive">
+        <div class="section-header">
+          <span class="phase-tag tag-purple">技術深度</span>
+          <h2>⚙️ 六大關鍵工業工程原理解說</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>1. FX3U 程式口 Checksum 與 Nibble 編解碼</h3>
+            <p style="font-size:13.5px; margin:0;">
+              三菱 FX3U 程式口採 <code>STX (0x02) + 指令/位址 ASCII + ETX (0x03) + 2碼 ASCII Checksum</code> 框格式。Checksum 為 STX 之後至 ETX（含）所有位元組總和取低 8 位元轉大寫十六進位。回傳 16 點資料為 4 個 ASCII Hex 字元（兩個 Byte，低位元組在前），每個 Nibble（4-bit）依序展開對應 <code>X0~X3</code>、<code>X4~X7</code>、<code>X10~X13</code>、<code>X14~X17</code>（八進位編號）。
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>2. <code>SemaphoreSlim</code> 序列埠讀寫互斥</h3>
+            <p style="font-size:13.5px; margin:0;">
+              工業半雙工序列通訊嚴禁「輪詢讀取」與「手動/自動強制寫入」同時送出封包造成 RX 交錯黏包。<code>Fx3uSerialClient</code> 透過 <code>SemaphoreSlim(1, 1)</code> 串行化每一次 Request-Response 交易，並搭配 STX 框線對齊與 ACK (<code>0x06</code>) / NAK (<code>0x15</code>) 驗證，確保高頻輪詢下零封包錯亂。
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>3. 差異輸出同步 (<code>SyncDesiredYOutputsAsync</code>)</h3>
+            <p style="font-size:13.5px; margin:0;">
+              FX3U 序列埠僅 <code>9600 bps</code>，若每個掃描週期都重送全部 16 筆強制 Y 指令將嚴重拖慢反應速度。主程式比對狀態機期望輸出與目前快取 <code>_currentYStates</code>，<strong>僅針對發生 ON/OFF 變化的接點發送強制命令</strong>，將通訊負載降至最低同時確保步序即時切換。
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>4. 196ms 凸輪馬達慣性過衝與 <code>_liftConfirmedAtTop</code></h3>
+            <p style="font-size:13.5px; margin:0;">
+              垂直升降模組 D 由直流馬達透過偏心凸輪驅動，當上位微動開關 <code>X6 (d0)</code> 觸發並切斷 <code>Y7</code> 後，馬達轉子慣性仍會多轉約 196ms，偶爾使凸輪越過感測區間導致 <code>X6</code> 瞬間掉回 OFF。導入 <code>_liftConfirmedAtTop</code> 鎖存旗標後，系統記住「已確認抵達上位」狀態，徹底避免復歸卡死在 H5。
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>5. 9600 bps 極限 15ms 掃描抓 <code>s1 (X10)</code> 脈波計數 <code>k</code></h3>
+            <p style="font-size:13.5px; margin:0;">
+              單次讀取 <code>X0~X17</code>（請求 11 Bytes + 回應 8 Bytes）在 9600 bps 約需 ~20ms（理論極限）。推料期間跳過 <code>ReadY</code>、改採 15ms 極速迴圈只讀 X 區，即可穩定捕捉料件凹槽側經過光電感測器 <code>s1</code> 時產生的<strong>兩次上升緣 (<code>k=2</code>：前牆→缺口→後牆)</strong>，精準區別實心側的<strong>單次上升緣 (<code>k=1</code>)</strong>。
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>6. 紅色階梯「一高一低」雙吸盤幾何對齊原理</h3>
+            <p style="font-size:13.5px; margin:0;">
+              旋轉頭橫臂採不對稱階梯高度：<strong>低吸盤</strong>專吸深凹槽黑底、<strong>高吸盤</strong>專吸實心頂面。判別凹槽在左 (<code>-X</code>) 時轉 <code>-90°</code> 使低吸盤朝左吸取；判別凹槽在右 (<code>+X</code>) 時轉 <code>+90°</code> 使低吸盤朝右吸取。兩者吸起後共同轉回 <code>0°</code>（低吸盤在後 <code>-Z</code>、高吸盤在前 <code>+Z</code>），放氣滑出斜坡時所有料件自然達成<strong>凹槽 100% 統一朝後排列</strong>！
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 檔案總表 ==================== -->
+      <section id="files-table" class="phase-section" data-cat="ref">
+        <div class="section-header">
+          <span class="phase-tag tag-amber">交付清單</span>
+          <h2>全部產生檔案總表（共 31 檔）</h2>
+        </div>
+
+        <div class="card">
+          <div class="table-tools">
+            <input id="file-search" class="search-input" type="search" placeholder="🔍 搜尋檔名、路徑或用途關鍵字..." />
+            <div class="filter-pills" id="mod-filter-pills">
+              <button class="filter-btn active" type="button" data-mod="all">全部 (31)</button>
+              <button class="filter-btn" type="button" data-mod="core">主程式與 UI</button>
+              <button class="filter-btn" type="button" data-mod="plc">PLC 通訊</button>
+              <button class="filter-btn" type="button" data-mod="auto">自動控制</button>
+              <button class="filter-btn" type="button" data-mod="3d">3D 數位孿生</button>
+              <button class="filter-btn" type="button" data-mod="test">單元測試</button>
+              <button class="filter-btn" type="button" data-mod="doc">文件與設定</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table id="files-grid">
+              <thead>
+                <tr>
+                  <th>模組</th>
+                  <th>檔案路徑</th>
+                  <th>誕生階段</th>
+                  <th>主要職責與說明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">設定</span></td><td><code>.gitignore</code></td><td>階段一</td><td>標準 C# / .NET / Visual Studio 忽略規則設定</td></tr>
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">方案</span></td><td><code>Fx3uMonitor.slnx</code></td><td>階段一</td><td>.NET 10 現代 XML 格式解決方案檔（串聯主專案與測試專案）</td></tr>
+                <tr data-mod="core"><td><span class="mod-pill mod-core">主程式</span></td><td><code>Fx3uMonitor/Fx3uMonitor.csproj</code></td><td>階段一 / 三</td><td>WinForms 專案檔；參考 <code>System.IO.Ports</code> 並設定 <code>Web3D\**</code> 自動複製輸出</td></tr>
+                <tr data-mod="core"><td><span class="mod-pill mod-core">主程式</span></td><td><code>Fx3uMonitor/Program.cs</code></td><td>階段一</td><td>WinForms 應用程式進入點與高 DPI 初始化</td></tr>
+                <tr data-mod="core"><td><span class="mod-pill mod-core">主程式</span></td><td><code>Fx3uMonitor/MainForm.cs</code></td><td>階段一 / 二 / 三</td><td>主介面邏輯：PLC 輪詢、差異寫入 Y、15ms 極速取樣、推料專測與 3D 伺服器生命週期管理</td></tr>
+                <tr data-mod="core"><td><span class="mod-pill mod-core">主程式</span></td><td><code>Fx3uMonitor/MainForm.Designer.cs</code></td><td>階段一 / 二 / 三</td><td>高 DPI 響應式雙頁籤佈局（<code>Dock=Fill</code> + <code>TableLayoutPanel</code>）、頂部 3D 數位孿生按鈕</td></tr>
+                <tr data-mod="core"><td><span class="mod-pill mod-core">UI 元件</span></td><td><code>Fx3uMonitor/Controls/IndicatorLamp.cs</code></td><td>階段一 / 二</td><td>自訂工業風三色圓形指示燈元件（支援綠/紅/黃與 <code>OnColor</code> 設計期序列化）</td></tr>
+                <tr data-mod="core"><td><span class="mod-pill mod-core">監控視窗</span></td><td><code>Fx3uMonitor/WorkflowMonitorForm.cs</code></td><td>階段二</td><td>獨立動作流程監控視窗，內含 <code>SfcDiagramCanvas</code> 官方 SFC 向量圖即時反白與一鍵複製 Log</td></tr>
+
+                <tr data-mod="plc"><td><span class="mod-pill mod-plc">PLC 通訊</span></td><td><code>Fx3uMonitor/Plc/Fx3uProtocol.cs</code></td><td>階段一</td><td>FX3U 程式口讀取 X/Y 指令、32 筆強制 Y 指令組裝、Checksum 驗證與 16 點解析</td></tr>
+                <tr data-mod="plc"><td><span class="mod-pill mod-plc">PLC 通訊</span></td><td><code>Fx3uMonitor/Plc/IFx3uPlcClient.cs</code></td><td>階段一</td><td>統一 PLC 通訊介面，抽象化實體序列埠與內建模擬器</td></tr>
+                <tr data-mod="plc"><td><span class="mod-pill mod-plc">PLC 通訊</span></td><td><code>Fx3uMonitor/Plc/Fx3uSerialClient.cs</code></td><td>階段一</td><td>獨立 SerialPort 類別（<code>9600, 7, E, 1</code>、<code>SemaphoreSlim</code> 互斥、STX 對齊與 ACK/NAK 檢查）</td></tr>
+                <tr data-mod="plc"><td><span class="mod-pill mod-plc">PLC 通訊</span></td><td><code>Fx3uMonitor/Plc/Fx3uSimulatorClient.cs</code></td><td>階段一</td><td>無硬體測試模擬器，支援手動點擊 X 燈號並輸出相同格式 TX/RX Hex 紀錄</td></tr>
+
+                <tr data-mod="auto"><td><span class="mod-pill mod-auto">自動控制</span></td><td><code>Fx3uMonitor/Automation/Mech03IoMap.cs</code></td><td>階段二</td><td>機電整合丙級第三題 X0~X17 / Y0~Y17 點位索引與中文標籤常數對照</td></tr>
+                <tr data-mod="auto"><td><span class="mod-pill mod-auto">自動控制</span></td><td><code>Fx3uMonitor/Automation/Mech03Types.cs</code></td><td>階段二</td><td>控制來源、作業模式、官方 SFC 步序代碼（<code>1~13</code>, <code>4'</code>, <code>5#</code>, <code>10#</code>, <code>22~25</code>）與狀態快照</td></tr>
+                <tr data-mod="auto"><td><span class="mod-pill mod-auto">自動控制</span></td><td><code>Fx3uMonitor/Automation/Mech03Controller.cs</code></td><td>階段二</td><td>純 C# 狀態機核心：防撞復歸、原點防抖、上位容錯鎖存、s1 脈波判別、連續 4 件、調機步進與急停</td></tr>
+
+                <tr data-mod="3d"><td><span class="mod-pill mod-3d">3D 橋接</span></td><td><code>Fx3uMonitor/DigitalTwin/DigitalTwinStateDto.cs</code></td><td>階段三</td><td>前後端共用 15 欄位 camelCase JSON DTO，固定 16 點 X/Y 陣列與保留 <code>null</code> 輸出</td></tr>
+                <tr data-mod="3d"><td><span class="mod-pill mod-3d">3D 橋接</span></td><td><code>Fx3uMonitor/DigitalTwin/DigitalTwinServer.cs</code></td><td>階段三</td><td>內建 <code>HttpListener</code> + <code>WebSockets</code> 本機伺服器（<code>localhost:5088</code>），提供靜態檔、<code>/api/state</code> 與 <code>/ws</code></td></tr>
+                <tr data-mod="3d"><td><span class="mod-pill mod-3d">Web3D</span></td><td><code>Fx3uMonitor/Web3D/index.html</code></td><td>階段三</td><td>Three.js 0.170.0 Import Map、雙模式切換、5 組鏡頭視角、SFC/IO HUD 與模擬控制台</td></tr>
+                <tr data-mod="3d"><td><span class="mod-pill mod-3d">Web3D</span></td><td><code>Fx3uMonitor/Web3D/style.css</code></td><td>階段三</td><td>深色工業風玻璃擬態樣式、LED 燈號、可收合側欄與調機脈衝動畫</td></tr>
+                <tr data-mod="3d"><td><span class="mod-pill mod-3d">Web3D</span></td><td><code>Fx3uMonitor/Web3D/mech03_scene.js</code></td><td>階段三</td><td>3D 機台全機構：銀/黃實物長方形工件、紅色階梯雙吸盤、U 型定位治具、端子台、不鏽鋼斜坡與三色燈塔</td></tr>
+                <tr data-mod="3d"><td><span class="mod-pill mod-3d">Web3D</span></td><td><code>Fx3uMonitor/Web3D/app.js</code></td><td>階段三</td><td><code>LiveSyncClient</code>（WS + HTTP 降級輪詢）與 <code>StandaloneSimulator</code>（離線 SFC 引擎與手動單動）</td></tr>
+
+                <tr data-mod="test"><td><span class="mod-pill mod-test">單元測試</span></td><td><code>Fx3uMonitor.Tests/Fx3uMonitor.Tests.csproj</code></td><td>階段一</td><td>xUnit 2.9.3 測試專案檔（參考 <code>Fx3uMonitor</code>）</td></tr>
+                <tr data-mod="test"><td><span class="mod-pill mod-test">單元測試</span></td><td><code>Fx3uMonitor.Tests/Fx3uProtocolTests.cs</code></td><td>階段一</td><td>39 項 FX3U 協定測試（全部 32 筆 Y 指令、讀取指令、<code>5584</code> 解析、錯誤封包與模擬器）</td></tr>
+                <tr data-mod="test"><td><span class="mod-pill mod-test">單元測試</span></td><td><code>Fx3uMonitor.Tests/Mech03ControllerTests.cs</code></td><td>階段二</td><td>7 項以上狀態機測試（含防抖、上位容錯鎖存、X10 脈波判別、連續 4 件、調機與急停）</td></tr>
+                <tr data-mod="test"><td><span class="mod-pill mod-test">單元測試</span></td><td><code>Fx3uMonitor.Tests/DigitalTwinServerTests.cs</code></td><td>階段三</td><td>5 項數位孿生伺服器測試（動態空閒埠、啟停、<code>/api/state</code> Schema+CORS、靜態檔、多端 WebSocket 廣播）</td></tr>
+
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">專案文件</span></td><td><code>md/implementation_plan.md</code></td><td>階段一</td><td>階段一實作計畫與 FX3U 協定核對摘要</td></tr>
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">專案文件</span></td><td><code>md/development_log.md</code></td><td>階段一 / 二 / 三</td><td>橫跨全三階段之完整開發過程與驗證紀錄</td></tr>
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">專案文件</span></td><td><code>md/walkthrough.md</code></td><td>階段一 / 二</td><td>完工導覽與模擬器／實體 FX3U 操作指南</td></tr>
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">專案文件</span></td><td><code>md/step2_spec.md</code></td><td>階段二</td><td>Step 2 規格、硬體 I/O 邏輯與 Mermaid 狀態機圖</td></tr>
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">專案文件</span></td><td><code>md/step3_3d_twin.md</code></td><td>階段三</td><td>Step 3 3D 數位孿生架構、15 欄位 JSON 協定與雙模式操作手冊</td></tr>
+                <tr data-mod="doc"><td><span class="mod-pill mod-doc">專案文件</span></td><td><code>md/vibe_coding_journey.html</code></td><td>總結紀錄</td><td>本互動式 Vibe Coding 全歷程純白簡報網頁（含 SVG 全景流程圖、零外部依賴）</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 關鍵指令速查表 ==================== -->
+      <section id="cli-cheatsheet" class="phase-section" data-cat="ref">
+        <div class="section-header">
+          <span class="phase-tag tag-blue">速查手冊</span>
+          <h2>⌨️ 關鍵指令速查表（Slash Commands / .NET / Node / Git）</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>🤖 Vibe Coding 核心 Slash 指令</h3>
+            <div class="code-wrap">
+              <div class="code-head"><span>階段一 · /plan 規格規劃</span><button class="copy-btn" type="button">複製</button></div>
+              <pre><code>@[需求/Step1.機丙機台監控_FX3U.txt] /plan 請參考檔案。過程和產生md檔存在md資料夾。</code></pre>
+            </div>
+            <div class="code-wrap">
+              <div class="code-head"><span>階段二 · /grill-me 深度訪談</span><button class="copy-btn" type="button">複製</button></div>
+              <pre><code>/grill-me @[需求/Step2.機丙_第三題_動作流程.txt]</code></pre>
+            </div>
+            <div class="code-wrap">
+              <div class="code-head"><span>階段三 · /swarm 多代理協作</span><button class="copy-btn" type="button">複製</button></div>
+              <pre><code>/swarm @[需求/Step3.機丙_第三題_3D_three.js.txt]</code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>🛠️ 建置、測試與 3D 驗證常用指令</h3>
+            <div class="code-wrap">
+              <div class="code-head"><span>Release 完整建置與 51 項單元測試</span><button class="copy-btn" type="button">複製</button></div>
+              <pre><code>dotnet build Fx3uMonitor.slnx -c Release
+dotnet test Fx3uMonitor.slnx -c Release --no-build</code></pre>
+            </div>
+            <div class="code-wrap">
+              <div class="code-head"><span>Web3D JavaScript 語法零錯誤檢查</span><button class="copy-btn" type="button">複製</button></div>
+              <pre><code>node --check Fx3uMonitor/Web3D/mech03_scene.js
+node --check Fx3uMonitor/Web3D/app.js</code></pre>
+            </div>
+            <div class="code-wrap">
+              <div class="code-head"><span>本機 3D 數位孿生伺服器端點</span><button class="copy-btn" type="button">複製</button></div>
+              <pre><code>http://localhost:5088/
+http://localhost:5088/api/state
+ws://localhost:5088/ws</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>📌 專案：115_AI01_fx3u_mech03 · 三菱 FX3U 機丙第三題監控、自動控制與 3D 數位孿生</span>
+        <span>✅ 驗證狀態：Release 建置 0 警告 0 錯誤 · 51/51 單元測試通過</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 圖片放大檢視燈箱 (Lightbox) -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="實機截圖放大檢視">
+    <div class="lightbox-dialog">
+      <div class="lightbox-top">
+        <span id="lightbox-title">實機截圖檢視</span>
+        <button id="lightbox-close" class="lightbox-close" type="button">✕ 關閉 (ESC)</button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="" alt="放大檢視截圖" />
+      </div>
+      <div id="lightbox-cap" class="lightbox-cap"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 1. 純白明亮預設 / 選用深色主題切換
+      const root = document.documentElement;
+      const btnTheme = document.getElementById('btn-theme-toggle');
+      btnTheme.addEventListener('click', () => {
+        const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        root.setAttribute('data-theme', next);
+        btnTheme.textContent = next === 'light' ? '🌙 切換深色模式' : '☀️ 切換純白模式';
+      });
+
+      // 2. 行動版側邊欄開關
+      const sidebar = document.getElementById('sidebar');
+      const btnMobile = document.getElementById('btn-mobile-menu');
+      btnMobile.addEventListener('click', () => sidebar.classList.toggle('open'));
+      document.querySelectorAll('.toc-link').forEach((link) => {
+        link.addEventListener('click', () => sidebar.classList.remove('open'));
+      });
+
+      // 3. SVG 全景流程圖節點點擊跳轉
+      document.querySelectorAll('.flow-node[data-jump]').forEach((node) => {
+        node.addEventListener('click', () => {
+          const selector = node.getAttribute('data-jump');
+          if (!selector) return;
+          // 先切回「全部顯示」確保目標章節可見
+          const allBtn = document.querySelector('.filter-bar .filter-btn[data-filter="all"]');
+          if (allBtn && !allBtn.classList.contains('active')) {
+            allBtn.click();
+          }
+          const targetEl = document.querySelector(selector);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+
+      // 4. 迭代卡片展開/收合
+      const iterCards = Array.from(document.querySelectorAll('.iter-card'));
+      iterCards.forEach((card) => {
+        const header = card.querySelector('.iter-header');
+        header.addEventListener('click', () => card.classList.toggle('open'));
+      });
+
+      let allExpanded = false;
+      const btnExpandAll = document.getElementById('btn-expand-all');
+      btnExpandAll.addEventListener('click', () => {
+        allExpanded = !allExpanded;
+        iterCards.forEach((c) => c.classList.toggle('open', allExpanded));
+        btnExpandAll.textContent = allExpanded ? '收合全部迭代卡片' : '展開全部迭代卡片';
+      });
+
+      // 5. 階段篩選
+      const filterBtns = Array.from(document.querySelectorAll('.filter-bar .filter-btn'));
+      const sections = Array.from(document.querySelectorAll('.phase-section'));
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.filter;
+          filterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          sections.forEach((sec) => {
+            const cat = sec.dataset.cat;
+            const show = target === 'all' || cat === target;
+            sec.classList.toggle('hidden', !show);
+          });
+        });
+      });
+
+      // 6. 一鍵複製程式碼與提示詞原文
+      async function copyText(text, btn) {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        const orig = btn.textContent;
+        btn.textContent = '已複製 ✓';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('copied');
+        }, 1500);
+      }
+
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (btn.classList.contains('copy-prompt')) {
+            const p = btn.closest('.prompt-box')?.querySelector('.prompt-text');
+            if (p) copyText(p.textContent || '', btn);
+          } else {
+            const codeEl = btn.closest('.code-wrap')?.querySelector('pre code');
+            if (codeEl) copyText(codeEl.textContent || '', btn);
+          }
+        });
+      });
+
+      // 7. 檔案總表搜尋與模組篩選
+      const searchInput = document.getElementById('file-search');
+      const modBtns = Array.from(document.querySelectorAll('#mod-filter-pills .filter-btn'));
+      const rows = Array.from(document.querySelectorAll('#files-grid tbody tr'));
+      let activeMod = 'all';
+
+      function applyFileFilter() {
+        const kw = (searchInput.value || '').trim().toLowerCase();
+        rows.forEach((row) => {
+          const modMatch = activeMod === 'all' || row.dataset.mod === activeMod;
+          const textMatch = !kw || row.textContent.toLowerCase().includes(kw);
+          row.style.display = modMatch && textMatch ? '' : 'none';
+        });
+      }
+
+      searchInput.addEventListener('input', applyFileFilter);
+      modBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeMod = btn.dataset.mod;
+          modBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          applyFileFilter();
+        });
+      });
+
+      // 8. 左側目錄捲動高亮
+      const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
+      const watchedIds = tocLinks.map((a) => a.getAttribute('href').slice(1));
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const id = entry.target.id;
+              tocLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#${id}`));
+            }
+          });
+        },
+        { rootMargin: '-18% 0px -65% 0px' }
+      );
+      watchedIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+      });
+
+      // 9. 實機截圖放大燈箱 (Lightbox)
+      const lightbox = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lightbox-img');
+      const lbTitle = document.getElementById('lightbox-title');
+      const lbCap = document.getElementById('lightbox-cap');
+      const lbClose = document.getElementById('lightbox-close');
+
+      function closeLightbox() {
+        lightbox.classList.remove('open');
+        lbImg.src = '';
+      }
+
+      document.querySelectorAll('.lightbox-trigger').forEach((el) => {
+        el.addEventListener('click', () => {
+          lbImg.src = el.getAttribute('data-src') || '';
+          lbTitle.textContent = el.getAttribute('data-title') || '實機截圖檢視';
+          lbCap.textContent = el.getAttribute('data-caption') || '';
+          lightbox.classList.add('open');
+        });
+      });
+
+      lbClose.addEventListener('click', closeLightbox);
+      lightbox.addEventListener('click', (ev) => {
+        if (ev.target === lightbox) closeLightbox();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && lightbox.classList.contains('open')) closeLightbox();
+      });
+    })();
+  </script>
+</body>
+</html>
