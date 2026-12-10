@@ -585,14 +585,14 @@ public partial class MainForm : Form
         _isPollingBusy = true;
         try
         {
-            // S1 推料期間略過重複 ReadY，全力高速讀取 X0~X17 以精準捕捉 X10 的兩次脈衝
-            bool isFastScanS1 = _autoControlEnabled
-                             && _mech03Controller.CurrentState == MachineState.Work_S1_PushOut;
+            // 步序 2 推料期間略過重複 ReadY，全力高速讀取 X0~X17 以精準捕捉 X10 計數器 k
+            bool isFastScanStep02 = _autoControlEnabled
+                                 && _mech03Controller.CurrentState == MachineState.Step02_PushAndCountK;
 
             bool[] xStates = await _plcClient.ReadX0ToX17Async();
             Array.Copy(xStates, _currentXStates, Fx3uProtocol.PointCount);
 
-            if (!isFastScanS1)
+            if (!isFastScanStep02)
             {
                 bool[] yStates = await _plcClient.ReadY0ToY17Async();
                 Array.Copy(yStates, _currentYStates, Fx3uProtocol.PointCount);
@@ -615,14 +615,14 @@ public partial class MainForm : Form
                         DateTimeOffset.Now);
                 }
 
-                await SyncDesiredYOutputsAsync(snapshot.DesiredY, skipRefreshRead: isFastScanS1);
+                await SyncDesiredYOutputsAsync(snapshot.DesiredY, skipRefreshRead: isFastScanStep02);
                 _lastPanelInputs = panelInputs;
                 _lastAutoSnapshot = snapshot;
                 ApplyAutoSnapshotToUi(snapshot);
                 UpdateWorkflowWindow();
 
-                // S1 推料期間自動切到極速 15ms 輪詢間隔，離開 S1 立即恢復使用者設定間隔
-                int targetInterval = snapshot.State == MachineState.Work_S1_PushOut
+                // 步序 2 推料期間自動切到極速 15ms 輪詢間隔，離開步序 2 立即恢復使用者設定間隔
+                int targetInterval = snapshot.State == MachineState.Step02_PushAndCountK
                     ? 15
                     : (int)nudPollInterval.Value;
                 if (pollTimer.Interval != targetInterval)
@@ -685,9 +685,9 @@ public partial class MainForm : Form
     private void ApplyAutoSnapshotToUi(Mech03Snapshot snapshot)
     {
         lblCurrentStateValue.Text = snapshot.StateDisplayName;
-        lblCurrentStateValue.ForeColor = snapshot.State == MachineState.EmergencyStop
+        lblCurrentStateValue.ForeColor = snapshot.State == MachineState.Step22_EmergencyStop
             ? Color.FromArgb(220, 38, 38)
-            : snapshot.State == MachineState.Standby
+            : snapshot.State is MachineState.Step01_Standby or MachineState.Step25_HomingComplete
                 ? Color.FromArgb(21, 128, 61)
                 : Color.FromArgb(30, 64, 175);
 
@@ -704,9 +704,9 @@ public partial class MainForm : Form
         lblCycleCounter.Text = $"完成件數：{snapshot.CompletedCycles} / {snapshot.TargetCycles}";
         lblDirectionInfo.Text = snapshot.PickDirectionPlus90 switch
         {
-            true => "開口朝左 (+90°, X10<2次)",
-            false => "開口朝右 (-90°, X10>=2次)",
-            null => "料件方向：尚未判別"
+            true => $"凹槽在右 (k={snapshot.DirectionPulseK}, +90°)",
+            false => $"凹槽在左 (k={snapshot.DirectionPulseK}, -90°)",
+            null => $"計數器 k={snapshot.DirectionPulseK}"
         };
 
         if (!string.IsNullOrWhiteSpace(snapshot.DirectionDecisionLog))
@@ -716,14 +716,19 @@ public partial class MainForm : Form
 
         int stepIdx = snapshot.State switch
         {
-            MachineState.Standby => 0,
-            MachineState.Work_S1_PushOut => 1,
-            MachineState.Work_S2_RotateToPick => 2,
-            MachineState.Work_S3_LiftDown => 3,
-            MachineState.Work_S4_VacuumPick => 4,
-            MachineState.Work_S5_LiftUpAndRetract => 5,
-            MachineState.Work_S6_RotateToZero => 6,
-            MachineState.Work_S7_ReleasePart => 7,
+            MachineState.Step01_Standby => 0,
+            MachineState.Step02_PushAndCountK => 1,
+            MachineState.Step03_JudgeDirection => 2,
+            MachineState.Step04_RotateMinus90 or MachineState.Step04Prime_RotatePlus90 => 3,
+            MachineState.Step05_LiftDownToPick or MachineState.Step05_TuningPause => 4,
+            MachineState.Step06_VacuumSuction => 5,
+            MachineState.Step07_PusherRetract => 6,
+            MachineState.Step08_LiftUpWithPart => 7,
+            MachineState.Step09_RotateToZero => 8,
+            MachineState.Step10_LiftDownToDrop or MachineState.Step10_TuningPause => 9,
+            MachineState.Step11_VacuumRelease => 10,
+            MachineState.Step12_LiftUpAfterDrop => 11,
+            MachineState.Step13_ModeJudgeAndClear => 12,
             _ => -1
         };
 

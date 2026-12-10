@@ -1,10 +1,12 @@
+using System.Drawing.Drawing2D;
 using Fx3uMonitor.Automation;
 
 namespace Fx3uMonitor;
 
 /// <summary>
-/// 獨立的動作流程監控視窗：同時條列「復歸、單一、連續、指定(調機)」全部步驟，
-/// 並於程式執行時以高亮底色與箭頭明確標示目前所在模式與步驟。
+/// 官方 SFC 動作流程圖即時反白視窗：
+/// 完整呈現「工作模式動作流程 (1~13, 4', #)」與「急停及復歸流程 (22~25)」，
+/// 程式執行至哪一步序時，該步驟方框即刻高亮反白。
 /// </summary>
 public sealed class WorkflowMonitorForm : Form
 {
@@ -13,152 +15,71 @@ public sealed class WorkflowMonitorForm : Form
     private readonly Label _lblBannerStep;
     private readonly Label _lblBannerDetail;
 
-    private readonly GroupBox _grpHoming;
-    private readonly GroupBox _grpSingle;
-    private readonly GroupBox _grpContinuous;
-    private readonly GroupBox _grpTuning;
+    private readonly SfcDiagramCanvas _canvas;
 
-    private readonly ListView _lvHoming;
-    private readonly ListView _lvSingle;
-    private readonly ListView _lvContinuous;
-    private readonly ListView _lvTuning;
     private readonly TextBox _txtActionLog;
     private readonly Button _btnCopyLog;
     private readonly Button _btnClearLog;
-    private readonly Font _boldListFont = new("Microsoft JhengHei UI", 9F, FontStyle.Bold);
 
     private MachineState? _lastLoggedState;
     private string? _lastLoggedMessage;
 
-    private static readonly (string Code, string Title, string Condition)[] HomingSteps =
-    [
-        ("H0", "準備復歸", "解除急停、COS1=復歸(OFF)、按下 ST/RST"),
-        ("H1", "步驟 1/4：升降升至上位", "Y7 ON → 等待 X6 (d0) = ON → Y7 OFF"),
-        ("H2", "步驟 2/4：推料退回後位", "Y0 OFF → 等待 X1 (a0) = ON"),
-        ("H3", "步驟 3/4：有料時轉至 0°", "若 X5(ps1)=ON → Y3+Y4 同啟 → 等 X2(b0)=ON"),
-        ("H4", "步驟 3/4：有料時放氣排料", "Y6 ON → 等 X5(ps1)=OFF + 0.5 秒滑落"),
-        ("H5", "步驟 4/4：黃燈閃爍滿 3 秒", "確認原點成立，YL(Y16) 0.5s 閃爍 >= 3 秒"),
-        ("H6", "復歸完成 → 待機狀態", "YL 滅、GL(Y17) 綠燈亮，可啟動工作模式")
-    ];
-
-    private static readonly (string Code, string Title, string Condition)[] SingleSteps =
-    [
-        ("S0", "待機原點就緒", "a0=ON, d0=ON, ps1=OFF, GL亮 → 按 ST/RST"),
-        ("S1", "推料缸伸出", "Y0 ON → 等待 X0 (a1) = ON"),
-        ("S2", "方向判別與迴轉定位", "X10 1次→朝左+90°(Y3/X3)；2次→朝右-90°(Y4/X4)"),
-        ("S3", "升降模組下降", "Y7 ON → 等待 X7 (d1) = ON → Y7 OFF"),
-        ("S4", "真空吸盤吸料", "Y5 ON → 等待 X5 (ps1) = ON → Y5 OFF"),
-        ("S5", "升降上升與推料退回", "Y7→X6(d0)=ON 且 Y0 OFF→X1(a0)=ON"),
-        ("S6", "迴轉至 0° 排料位", "Y3+Y4 同啟 → 等待 X2 (b0) = ON"),
-        ("S7", "上位放氣排料", "Y6 ON → 等 X5(ps1)=OFF + 0.5s 滑落"),
-        ("S8", "單一循環完成", "回到待機狀態 (GL 亮、RL 滅)")
-    ];
-
-    private static readonly (string Code, string Title, string Condition)[] ContinuousSteps =
-    [
-        ("C0", "待機原點就緒", "COS2=連續循環 → 按 ST/RST (運轉中切換無效)"),
-        ("C1", "S1 推料缸伸出", "Y0 ON → 等待 X0 (a1) = ON"),
-        ("C2", "S2 方向判別與迴轉定位", "X10 1次→朝左+90°(Y3/X3)；2次→朝右-90°(Y4/X4)"),
-        ("C3", "S3 升降模組下降", "Y7 ON → 等待 X7 (d1) = ON → Y7 OFF"),
-        ("C4", "S4 真空吸盤吸料", "Y5 ON → 等待 X5 (ps1) = ON → Y5 OFF"),
-        ("C5", "S5 升降上升與推料退回", "Y7→X6(d0)=ON 且 Y0 OFF→X1(a0)=ON"),
-        ("C6", "S6 迴轉至 0° 排料位", "Y3+Y4 同啟 → 等待 X2 (b0) = ON"),
-        ("C7", "S7 上位放氣排料", "Y6 ON → 等 X5(ps1)=OFF + 0.5s，件數 +1"),
-        ("C8", "件數檢查 (目標 4 件)", "未滿 4 件自動回 C1；滿 4 件回待機 (GL 亮)")
-    ];
-
-    private static readonly (string Code, string Title, string Condition)[] TuningSteps =
-    [
-        ("T0", "待機原點就緒", "COS2=指定功能 → 按 ST/RST 進入調機"),
-        ("T1", "S1 推料缸伸出 (#)", "Y0 ON → X0(a1)=ON → # 暫停等 ST/RST"),
-        ("T2", "S2 方向判別與迴轉 (#)", "+90° / -90° 到位 → # 暫停等 ST/RST"),
-        ("T3", "S3 升降模組下降 (#)", "Y7 ON → X7(d1)=ON → # 暫停等 ST/RST"),
-        ("T4", "S4 真空吸盤吸料 (#)", "Y5 ON → X5(ps1)=ON → # 暫停等 ST/RST"),
-        ("T5", "S5 升降上升與推料退回 (#)", "X6(d0) 且 X1(a0)=ON → # 暫停等 ST/RST"),
-        ("T6", "S6 迴轉至 0° 排料位 (#)", "Y3+Y4 → X2(b0)=ON → # 暫停等 ST/RST"),
-        ("T7", "S7 上位放氣排料 (#)", "Y6 ON → X5(ps1)=OFF + 0.5s 滑落"),
-        ("T8", "調機流程完成", "回到待機狀態 (GL 亮、RL 滅)")
-    ];
-
     public WorkflowMonitorForm()
     {
-        Text = "機丙第三題 — 動作流程步驟監控視窗 (復歸 / 單一 / 連續 / 指定)";
-        Size = new Size(1220, 780);
-        MinimumSize = new Size(980, 660);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Text = "機丙第三題 — 官方 SFC 動作流程圖即時反白監控 (步序 1~13 / 22~25)";
+        Size = new Size(1060, 920);
+        MinimumSize = new Size(920, 740);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(241, 245, 249);
-        Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Regular);
+        Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular);
 
-        // ===== 頂部即時狀態橫幅 =====
+        // ===== 1. 頂部即時狀態橫幅 =====
         _pnlBanner = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 92,
+            Height = 86,
             BackColor = Color.FromArgb(30, 41, 59),
-            Padding = new Padding(16, 10, 16, 10)
+            Padding = new Padding(14, 8, 14, 8)
         };
 
         _lblBannerMode = new Label
         {
             Text = "目前執行模式：尚未啟動自動控制",
-            Location = new Point(16, 10),
+            Location = new Point(14, 8),
             AutoSize = true,
             ForeColor = Color.FromArgb(148, 163, 184),
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
         };
 
         _lblBannerStep = new Label
         {
-            Text = "▶ 目前步驟：等待主視窗啟動自動控制",
-            Location = new Point(16, 32),
-            Size = new Size(1160, 28),
+            Text = "▶ 目前步序：等待主視窗啟動自動控制",
+            Location = new Point(14, 30),
+            Size = new Size(1000, 26),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             ForeColor = Color.White,
-            Font = new Font("Microsoft JhengHei UI", 12F, FontStyle.Bold)
+            Font = new Font("Microsoft JhengHei UI", 11.5F, FontStyle.Bold)
         };
 
         _lblBannerDetail = new Label
         {
-            Text = "提示：執行復歸、單一循環、連續循環或指定(調機)時，下方對應區塊將自動高亮目前步驟。",
-            Location = new Point(16, 62),
-            Size = new Size(1160, 22),
+            Text = "提示：下方為機丙第三題官方 SFC 動作流程圖，程式跑到哪一個步驟時，該步驟將自動高亮反白。",
+            Location = new Point(14, 58),
+            Size = new Size(1000, 20),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             ForeColor = Color.FromArgb(226, 232, 240),
-            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular)
         };
 
         _pnlBanner.Controls.AddRange([_lblBannerMode, _lblBannerStep, _lblBannerDetail]);
 
-        // ===== 2x2 四象限流程表 =====
-        var grid = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 2,
-            Padding = new Padding(10),
-            BackColor = Color.FromArgb(241, 245, 249)
-        };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-
-        (_grpHoming, _lvHoming) = CreateWorkflowGroup("1. 復歸模式 (Homing — COS1 左切)", HomingSteps);
-        (_grpSingle, _lvSingle) = CreateWorkflowGroup("2. 單一循環 (Single Cycle — COS2 中段)", SingleSteps);
-        (_grpContinuous, _lvContinuous) = CreateWorkflowGroup("3. 連續循環 (Continuous — COS2 右切，目標 4 件)", ContinuousSteps);
-        (_grpTuning, _lvTuning) = CreateWorkflowGroup("4. 指定功能 / 調機模式 (Step Tuning # — COS2 左切)", TuningSteps);
-
-        grid.Controls.Add(_grpHoming, 0, 0);
-        grid.Controls.Add(_grpSingle, 1, 0);
-        grid.Controls.Add(_grpContinuous, 0, 1);
-        grid.Controls.Add(_grpTuning, 1, 1);
-
-        // ===== 底部動作流程 Log 區（支援一鍵複製） =====
+        // ===== 2. 底部動作流程 Log 區（可一鍵複製） =====
         var grpActionLog = new GroupBox
         {
-            Text = "動作流程 Log（自動記錄步驟切換與當下 X/Y 感測器數值，可反白或一鍵複製）",
+            Text = "動作流程 Log（記錄步序切換、方向計數 k 與當下 X/Y 感測器數值，可一鍵複製）",
             Dock = DockStyle.Bottom,
-            Height = 165,
+            Height = 148,
             Padding = new Padding(10, 4, 10, 8),
             BackColor = Color.White,
             Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
@@ -167,7 +88,7 @@ public sealed class WorkflowMonitorForm : Form
         var logToolbar = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 30
+            Height = 28
         };
 
         _txtActionLog = new TextBox
@@ -179,7 +100,7 @@ public sealed class WorkflowMonitorForm : Form
             WordWrap = false,
             BackColor = Color.FromArgb(15, 23, 42),
             ForeColor = Color.FromArgb(226, 232, 240),
-            Font = new Font("Consolas", 9F, FontStyle.Regular)
+            Font = new Font("Consolas", 8.8F, FontStyle.Regular)
         };
 
         _btnCopyLog = new Button
@@ -229,56 +150,27 @@ public sealed class WorkflowMonitorForm : Form
         grpActionLog.Controls.Add(_txtActionLog);
         grpActionLog.Controls.Add(logToolbar);
 
-        Controls.Add(grid);
+        // ===== 3. 中間官方 SFC 動作流程圖畫布（支援捲軸與即時反白） =====
+        var scrollHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            BackColor = Color.White,
+            Padding = new Padding(8)
+        };
+
+        _canvas = new SfcDiagramCanvas
+        {
+            Location = new Point(8, 8),
+            Size = new Size(980, 960)
+        };
+        scrollHost.Controls.Add(_canvas);
+
+        Controls.Add(scrollHost);
         Controls.Add(grpActionLog);
         Controls.Add(_pnlBanner);
     }
 
-    private static (GroupBox Group, ListView List) CreateWorkflowGroup(
-        string title,
-        (string Code, string Title, string Condition)[] steps)
-    {
-        var grp = new GroupBox
-        {
-            Text = title,
-            Dock = DockStyle.Fill,
-            Margin = new Padding(6),
-            Padding = new Padding(8),
-            BackColor = Color.White,
-            Font = new Font("Microsoft JhengHei UI", 10F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 41, 59)
-        };
-
-        var lv = new ListView
-        {
-            Dock = DockStyle.Fill,
-            View = View.Details,
-            FullRowSelect = true,
-            GridLines = true,
-            HeaderStyle = ColumnHeaderStyle.Nonclickable,
-            HideSelection = true,
-            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
-        };
-
-        lv.Columns.Add("狀態", 54);
-        lv.Columns.Add("步驟", 175);
-        lv.Columns.Add("動作與轉移條件", 320);
-
-        foreach (var (code, stepTitle, condition) in steps)
-        {
-            var item = new ListViewItem(code);
-            item.SubItems.Add(stepTitle);
-            item.SubItems.Add(condition);
-            lv.Items.Add(item);
-        }
-
-        grp.Controls.Add(lv);
-        return (grp, lv);
-    }
-
-    /// <summary>
-    /// 依據自動控制狀態快照即時更新目前模式、橫幅、四格步驟高亮與動作 Log。
-    /// </summary>
     public void UpdateProgress(bool autoEnabled, PanelInputs currentPanel, Mech03Snapshot? snapshot, bool[]? currentX = null, bool[]? currentY = null)
     {
         if (IsDisposed)
@@ -292,64 +184,49 @@ public sealed class WorkflowMonitorForm : Form
             return;
         }
 
-        ResetAllHighlights();
-
         if (!autoEnabled || snapshot is null)
         {
             _lastLoggedState = null;
             _lastLoggedMessage = null;
             _pnlBanner.BackColor = Color.FromArgb(51, 65, 85);
             _lblBannerMode.Text = "目前執行模式：尚未啟動自動控制";
-            _lblBannerStep.Text = "▶ 目前步驟：請於主視窗啟動「機丙第三題自動控制」";
-            _lblBannerDetail.Text = "啟動後將即時顯示復歸、單一、連續或指定(調機)的執行位置。";
+            _lblBannerStep.Text = "▶ 目前步序：請於主視窗啟動「機丙第三題自動控制」";
+            _lblBannerDetail.Text = "啟動後，下方官方 SFC 流程圖將即時反白目前執行中的步序。";
+            _canvas.SetActiveState(null, 0, 0);
             return;
         }
 
-        // 判斷目前屬於哪一個流程面板與步驟索引
-        (string modeLabel, GroupBox? activeGroup, ListView? activeList, int activeIndex, bool isPaused) =
-            ResolveActiveLocation(currentPanel, snapshot);
-
-        // 狀態改變或重要原因變化時寫入動作 Log
         AppendActionLogIfChanged(snapshot, currentPanel, currentX, currentY);
 
-        // 更新橫幅樣式
-        if (snapshot.State == MachineState.EmergencyStop)
+        bool isTuningPause = snapshot.State is MachineState.Step05_TuningPause or MachineState.Step10_TuningPause;
+
+        if (snapshot.State == MachineState.Step22_EmergencyStop)
         {
             _pnlBanner.BackColor = Color.FromArgb(185, 28, 28);
-            _lblBannerMode.Text = "⚠ 緊急停止狀態 (EMS)";
-            _lblBannerStep.Text = $"▶ 目前步驟：{snapshot.StateDisplayName}";
+            _lblBannerMode.Text = "⚠ 緊急停止狀態 (步序 22)";
+            _lblBannerStep.Text = $"▶ {snapshot.StateDisplayName}";
         }
-        else if (isPaused)
+        else if (isTuningPause)
         {
             _pnlBanner.BackColor = Color.FromArgb(180, 83, 9);
-            _lblBannerMode.Text = $"目前執行模式：{modeLabel}（調機 # 暫停等待中）";
-            _lblBannerStep.Text = $"⏸ 目前步驟：{snapshot.StateDisplayName}";
+            _lblBannerMode.Text = $"目前模式：{Mech03Controller.GetSubModeName(snapshot.ActiveWorkSubMode)}（# 調機暫停）";
+            _lblBannerStep.Text = $"⏸ {snapshot.StateDisplayName}";
         }
-        else if (snapshot.State == MachineState.Standby)
+        else if (snapshot.State is MachineState.Step01_Standby or MachineState.Step25_HomingComplete)
         {
             _pnlBanner.BackColor = Color.FromArgb(21, 128, 61);
-            _lblBannerMode.Text = $"目前執行模式：{modeLabel}";
-            _lblBannerStep.Text = $"✔ 目前步驟：{snapshot.StateDisplayName}（完成件數：{snapshot.CompletedCycles}/{snapshot.TargetCycles}）";
+            _lblBannerMode.Text = $"目前模式：{currentPanel.MainMode} / {Mech03Controller.GetSubModeName(currentPanel.WorkSubMode)}";
+            _lblBannerStep.Text = $"✔ {snapshot.StateDisplayName}（完成：{snapshot.CompletedCycles}/{snapshot.TargetCycles}）";
         }
         else
         {
             _pnlBanner.BackColor = Color.FromArgb(29, 78, 216);
-            _lblBannerMode.Text = $"目前執行模式：{modeLabel}（完成件數：{snapshot.CompletedCycles}/{snapshot.TargetCycles}）";
-            _lblBannerStep.Text = $"▶ 目前步驟：{snapshot.StateDisplayName}";
+            _lblBannerMode.Text = $"目前模式：{Mech03Controller.GetSubModeName(snapshot.ActiveWorkSubMode)}（計數器 k={snapshot.DirectionPulseK}，完成：{snapshot.CompletedCycles}/{snapshot.TargetCycles}）";
+            _lblBannerStep.Text = $"▶ {snapshot.StateDisplayName}";
         }
 
         _lblBannerDetail.Text = snapshot.StatusMessage;
-
-        // 更新連續循環群組標題中的件數
-        _grpContinuous.Text = $"3. 連續循環 (Continuous — COS2 右切，進度 {snapshot.CompletedCycles}/4 件)";
-
-        if (activeGroup is not null && activeList is not null)
-        {
-            activeGroup.BackColor = Color.FromArgb(239, 246, 255);
-            activeGroup.ForeColor = Color.FromArgb(29, 78, 216);
-
-            HighlightStepList(activeList, activeIndex, isPaused, snapshot.State == MachineState.Standby);
-        }
+        _canvas.SetActiveState(snapshot.State, snapshot.DirectionPulseK, snapshot.CompletedCycles);
     }
 
     private void AppendActionLogIfChanged(Mech03Snapshot snapshot, PanelInputs panel, bool[]? x, bool[]? y)
@@ -366,169 +243,401 @@ public sealed class WorkflowMonitorForm : Form
         bool stateChanged = _lastLoggedState != snapshot.State;
         bool importantMsgChanged = !stateChanged
             && _lastLoggedMessage != snapshot.StatusMessage
-            && !snapshot.StatusMessage.Contains("倒數", StringComparison.Ordinal);
+            && !snapshot.StatusMessage.Contains("剩餘", StringComparison.Ordinal);
 
         if (!stateChanged && !importantMsgChanged)
         {
             return;
         }
 
-        string prevName = _lastLoggedState?.ToString() ?? "START";
+        string prevCode = _lastLoggedState.HasValue ? Mech03Controller.GetSfcStepCode(_lastLoggedState.Value) : "START";
         _lastLoggedState = snapshot.State;
         _lastLoggedMessage = snapshot.StatusMessage;
 
         string xSummary = x is { Length: >= 16 }
-            ? $"X0={(x[0] ? 1 : 0)} X1={(x[1] ? 1 : 0)} X2={(x[2] ? 1 : 0)} X3={(x[3] ? 1 : 0)} X4={(x[4] ? 1 : 0)} X5={(x[5] ? 1 : 0)} X6={(x[6] ? 1 : 0)} X7={(x[7] ? 1 : 0)} X10={(x[8] ? 1 : 0)} | X13={(x[11] ? 1 : 0)} X16={(x[14] ? 1 : 0)} X17={(x[15] ? 1 : 0)}"
+            ? $"X0={(x[0] ? 1 : 0)} X1={(x[1] ? 1 : 0)} X2={(x[2] ? 1 : 0)} X3={(x[3] ? 1 : 0)} X4={(x[4] ? 1 : 0)} X5={(x[5] ? 1 : 0)} X6={(x[6] ? 1 : 0)} X7={(x[7] ? 1 : 0)} X10={(x[8] ? 1 : 0)}"
             : "X=N/A";
 
         string ySummary = y is { Length: >= 16 }
             ? $"Y0={(y[0] ? 1 : 0)} Y3={(y[3] ? 1 : 0)} Y4={(y[4] ? 1 : 0)} Y5={(y[5] ? 1 : 0)} Y6={(y[6] ? 1 : 0)} Y7={(y[7] ? 1 : 0)} RL={(y[13] ? 1 : 0)} YL={(y[14] ? 1 : 0)} GL={(y[15] ? 1 : 0)}"
             : "Y=N/A";
 
-        string line = $"[{DateTime.Now:HH:mm:ss.fff}] [{prevName} -> {snapshot.State}] Panel({panel.MainMode}/{panel.WorkSubMode}, ST={(panel.StartResetPressed ? 1 : 0)}, EMS={(panel.EmsTriggered ? 1 : 0)}) | Origin={(snapshot.IsAtOrigin ? 1 : 0)} | {xSummary} | {ySummary} | {snapshot.StatusMessage}";
+        string line = $"[{DateTime.Now:HH:mm:ss.fff}] [步序 {prevCode} -> {snapshot.SfcStepCode}] k={snapshot.DirectionPulseK} | Origin={(snapshot.IsAtOrigin ? 1 : 0)} | {xSummary} | {ySummary} | {snapshot.StatusMessage}";
         _txtActionLog.AppendText(line + Environment.NewLine);
         _txtActionLog.SelectionStart = _txtActionLog.TextLength;
         _txtActionLog.ScrollToCaret();
     }
 
-    protected override void Dispose(bool disposing)
+    /// <summary>
+    /// 向量繪製官方 SFC 動作流程圖並支援目前步序反白顯示。
+    /// </summary>
+    private sealed class SfcDiagramCanvas : Panel
     {
-        if (disposing)
+        private MachineState? _activeState;
+        private int _currentK;
+        private int _completedCycles;
+
+        private readonly Font _titleFont = new("Microsoft JhengHei UI", 12F, FontStyle.Bold);
+        private readonly Font _stepNumFont = new("Segoe UI", 10F, FontStyle.Bold);
+        private readonly Font _textFont = new("Microsoft JhengHei UI", 9.2F, FontStyle.Regular);
+        private readonly Font _textBoldFont = new("Microsoft JhengHei UI", 9.2F, FontStyle.Bold);
+        private readonly Font _condFont = new("Microsoft JhengHei UI", 8.6F, FontStyle.Regular);
+
+        public SfcDiagramCanvas()
         {
-            _boldListFont.Dispose();
-        }
-        base.Dispose(disposing);
-    }
-
-    private (string ModeLabel, GroupBox? Group, ListView? List, int StepIndex, bool IsPaused) ResolveActiveLocation(
-        PanelInputs panel,
-        Mech03Snapshot snapshot)
-    {
-        switch (snapshot.State)
-        {
-            case MachineState.EmergencyStop:
-                return ("緊急停止 (EMS)", null, null, -1, false);
-
-            case MachineState.Uninitialized:
-                return ("復歸模式 (尚未完成復歸)", _grpHoming, _lvHoming, 0, false);
-
-            case MachineState.Homing_LiftUp:
-                return ("復歸模式 (Homing)", _grpHoming, _lvHoming, 1, false);
-
-            case MachineState.Homing_RetractPusher:
-                return ("復歸模式 (Homing)", _grpHoming, _lvHoming, 2, false);
-
-            case MachineState.Homing_RotateToZero:
-                return ("復歸模式 (Homing)", _grpHoming, _lvHoming, 3, false);
-
-            case MachineState.Homing_ReleasePart:
-                return ("復歸模式 (Homing)", _grpHoming, _lvHoming, 4, false);
-
-            case MachineState.Homing_WaitMinDuration:
-                return ("復歸模式 (Homing)", _grpHoming, _lvHoming, 5, false);
-
-            case MachineState.Standby:
-                if (panel.MainMode == MainMode.Homing)
-                {
-                    return ("復歸完成 → 待機狀態", _grpHoming, _lvHoming, 6, false);
-                }
-                return panel.WorkSubMode switch
-                {
-                    WorkSubMode.ContinuousCycle => ("連續循環 — 待機就緒", _grpContinuous, _lvContinuous, 0, false),
-                    WorkSubMode.StepTuning => ("指定功能 (調機) — 待機就緒", _grpTuning, _lvTuning, 0, false),
-                    _ => ("單一循環 — 待機就緒", _grpSingle, _lvSingle, 0, false)
-                };
-
-            case MachineState.Work_WaitNextStep:
-                int pausedIndex = MapWorkStateToIndex(snapshot.NextStepAfterPause ?? MachineState.Work_S1_PushOut) - 1;
-                pausedIndex = Math.Clamp(pausedIndex, 1, 7);
-                return ("指定功能 / 調機模式 (# 暫停)", _grpTuning, _lvTuning, pausedIndex, true);
-
-            default:
-                int workIdx = MapWorkStateToIndex(snapshot.State);
-                return snapshot.ActiveWorkSubMode switch
-                {
-                    WorkSubMode.ContinuousCycle => ("連續循環 (Continuous)", _grpContinuous, _lvContinuous, workIdx, false),
-                    WorkSubMode.StepTuning => ("指定功能 / 調機模式 (#)", _grpTuning, _lvTuning, workIdx, false),
-                    _ => ("單一循環 (Single Cycle)", _grpSingle, _lvSingle, workIdx, false)
-                };
-        }
-    }
-
-    private static int MapWorkStateToIndex(MachineState state) => state switch
-    {
-        MachineState.Work_S1_PushOut => 1,
-        MachineState.Work_S2_RotateToPick => 2,
-        MachineState.Work_S3_LiftDown => 3,
-        MachineState.Work_S4_VacuumPick => 4,
-        MachineState.Work_S5_LiftUpAndRetract => 5,
-        MachineState.Work_S6_RotateToZero => 6,
-        MachineState.Work_S7_ReleasePart => 7,
-        _ => 0
-    };
-
-    private void ResetAllHighlights()
-    {
-        ResetGroup(_grpHoming, _lvHoming, HomingSteps);
-        ResetGroup(_grpSingle, _lvSingle, SingleSteps);
-        ResetGroup(_grpContinuous, _lvContinuous, ContinuousSteps);
-        ResetGroup(_grpTuning, _lvTuning, TuningSteps);
-    }
-
-    private static void ResetGroup(GroupBox grp, ListView lv, (string Code, string Title, string Condition)[] steps)
-    {
-        grp.BackColor = Color.White;
-        grp.ForeColor = Color.FromArgb(30, 41, 59);
-
-        for (int i = 0; i < lv.Items.Count; i++)
-        {
-            var item = lv.Items[i];
-            item.Text = steps[i].Code;
-            item.BackColor = Color.White;
-            item.ForeColor = Color.FromArgb(51, 65, 85);
-            item.Font = lv.Font;
-        }
-    }
-
-    private void HighlightStepList(ListView lv, int activeIndex, bool isPaused, bool isStandby)
-    {
-        if (activeIndex < 0 || activeIndex >= lv.Items.Count)
-        {
-            return;
+            DoubleBuffered = true;
+            BackColor = Color.White;
         }
 
-        for (int i = 0; i < lv.Items.Count; i++)
+        public void SetActiveState(MachineState? state, int k, int completedCycles)
         {
-            var item = lv.Items[i];
-            if (i < activeIndex)
+            if (_activeState != state || _currentK != k || _completedCycles != completedCycles)
             {
-                item.Text = "✓ " + item.Text;
-                item.BackColor = Color.FromArgb(240, 253, 244);
-                item.ForeColor = Color.FromArgb(21, 128, 61);
+                _activeState = state;
+                _currentK = k;
+                _completedCycles = completedCycles;
+                Invalidate();
             }
-            else if (i == activeIndex)
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
             {
-                if (isPaused)
+                _titleFont.Dispose();
+                _stepNumFont.Dispose();
+                _textFont.Dispose();
+                _textBoldFont.Dispose();
+                _condFont.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            using var linePen = new Pen(Color.FromArgb(51, 65, 85), 1.8f);
+            using var boxPen = new Pen(Color.FromArgb(30, 41, 59), 1.5f);
+
+            // ===== 左側標題：工作模式動作流程 =====
+            DrawSectionTitle(g, new Rectangle(40, 12, 340, 32), "工作模式動作流程 (步序 1 ~ 13)");
+
+            int lx = 44; // 主幹垂直線 X
+
+            // 步序 1 (雙框初始步序)
+            DrawSfcStep(g, lx, 56, "1", "N", "系統初始／待機燈亮 (GL)／運轉燈滅 (RL)", 345, 42,
+                isInitial: true, isActive: _activeState == MachineState.Step01_Standby);
+            DrawTransition(g, lx, 98, 152, "工作模式：COS1 右切  |  原點條件 & ST/RST");
+
+            // 步序 2
+            DrawSfcStep(g, lx, 152, "2", "S", $"推出工件 A (Y0)／運轉燈亮／s1 驅動計數器 k={_currentK}", 345, 42,
+                isActive: _activeState == MachineState.Step02_PushAndCountK);
+            DrawTransition(g, lx, 194, 224, "a1 (X0 推料前端點)");
+
+            // 步序 3
+            DrawSfcStep(g, lx, 224, "3", "S", "料件方向判別 (k=2 凹槽在左 / k=1 凹槽在右)", 345, 36,
+                isActive: _activeState == MachineState.Step03_JudgeDirection);
+
+            // 步序 3 分支到 4 與 4'
+            int branchY = 276;
+            int rightBranchX = 275;
+            g.DrawLine(linePen, lx, 260, lx, 304);
+            g.DrawLine(linePen, lx, branchY, rightBranchX, branchY);
+            g.DrawLine(linePen, rightBranchX, branchY, rightBranchX, 304);
+            DrawCondTick(g, lx, 290, "k=2 (凹槽在左)");
+            DrawCondTick(g, rightBranchX, 290, "k=1 (凹槽在右)");
+
+            // 步序 4 與 4'
+            DrawSfcStep(g, lx, 304, "4", "S", "迴轉缸轉至 -90°\n(Y4 ON)", 165, 44,
+                isActive: _activeState == MachineState.Step04_RotateMinus90);
+            DrawSfcStep(g, rightBranchX, 304, "4'", "S", "迴轉缸轉至 +90°\n(Y3 ON)", 165, 44,
+                isActive: _activeState == MachineState.Step04Prime_RotatePlus90);
+
+            // 4 與 4' 匯合到步序 5
+            int mergeY = 374;
+            g.DrawLine(linePen, lx, 348, lx, 386);
+            g.DrawLine(linePen, rightBranchX, 348, rightBranchX, mergeY);
+            g.DrawLine(linePen, lx, mergeY, rightBranchX, mergeY);
+            DrawCondTick(g, lx, 362, "b2 (X4)");
+            DrawCondTick(g, rightBranchX, 362, "b1 (X3)");
+
+            // 步序 5
+            DrawSfcStep(g, lx, 386, "5", "S", "升降模組馬達旋轉 R1 下降 (Y7 ON)", 345, 36,
+                isActive: _activeState == MachineState.Step05_LiftDownToPick);
+            DrawTransition(g, lx, 422, 448, "d1 (X7 升降下端點)");
+
+            // 調機暫停點 #1
+            DrawTuningPauseBox(g, lx, 448, 345, 44,
+                "COS2 中立(單一) / 右切(連續) 直接執行",
+                "# COS2 左切(調機功能) & ST",
+                isActive: _activeState == MachineState.Step05_TuningPause);
+            g.DrawLine(linePen, lx, 492, lx, 510);
+
+            // 步序 6
+            DrawSfcStep(g, lx, 510, "6", "S", "真空吸盤吸 C+ (Y5 ON)", 345, 36,
+                isActive: _activeState == MachineState.Step06_VacuumSuction);
+            DrawTransition(g, lx, 546, 572, "ps1 (X5 真空壓力開關)");
+
+            // 步序 7
+            DrawSfcStep(g, lx, 572, "7", "S", "推料缸後退 (Y0 OFF)", 345, 36,
+                isActive: _activeState == MachineState.Step07_PusherRetract);
+            DrawTransition(g, lx, 608, 634, "a0 (X1 推料後端點)");
+
+            // 步序 8
+            DrawSfcStep(g, lx, 634, "8", "S", "升降模組馬達旋轉 R1 上升 (Y7 ON)", 345, 36,
+                isActive: _activeState == MachineState.Step08_LiftUpWithPart);
+            DrawTransition(g, lx, 670, 696, "d0 (X6 升降上端點)");
+
+            // 步序 9
+            DrawSfcStep(g, lx, 696, "9", "S", "迴轉缸轉至 0° 排料位 (Y3+Y4 同啟)", 345, 36,
+                isActive: _activeState == MachineState.Step09_RotateToZero);
+            DrawTransition(g, lx, 732, 758, "b0 (X2 迴轉 0° 端點)");
+
+            // 步序 10
+            DrawSfcStep(g, lx, 758, "10", "S", "升降模組馬達旋轉 R1 下降排料 (Y7 ON)", 345, 36,
+                isActive: _activeState == MachineState.Step10_LiftDownToDrop);
+            DrawTransition(g, lx, 794, 820, "d1 (X7 升降下端點)");
+
+            // 調機暫停點 #2
+            DrawTuningPauseBox(g, lx, 820, 345, 44,
+                "COS2 中立(單一) / 右切(連續) 直接執行",
+                "# COS2 左切(調機功能) & ST",
+                isActive: _activeState == MachineState.Step10_TuningPause);
+            g.DrawLine(linePen, lx, 864, lx, 882);
+
+            // 步序 11
+            DrawSfcStep(g, lx, 882, "11", "S", "吸盤放 C- (Y6 ON)", 345, 36,
+                isActive: _activeState == MachineState.Step11_VacuumRelease);
+            DrawTransition(g, lx, 918, 944, "/PS1 (X5=OFF)  →  續接右側 % (步序 12)");
+
+            // ===== 右側上半：急停及復歸流程 (22 ~ 25) =====
+            int rx = 560;
+            DrawSectionTitle(g, new Rectangle(556, 12, 370, 32), "急停及復歸流程 (步序 22 ~ 25)");
+
+            // (任何狀態) 橢圓
+            var ovalRect = new Rectangle(rx - 44, 56, 98, 28);
+            g.DrawEllipse(boxPen, ovalRect);
+            DrawCenteredText(g, "任何狀態", _condFont, Color.FromArgb(30, 41, 59), ovalRect);
+            DrawTransition(g, rx, 84, 118, "/EMS 按下急停鈕 (X17=OFF)");
+
+            // 步序 22
+            DrawSfcStep(g, rx, 118, "22", "E", "緊急停止／推料缸後退／燈號全滅", 325, 42,
+                isActive: _activeState == MachineState.Step22_EmergencyStop, isEmergency: true);
+            DrawTransition(g, rx, 160, 224, "EMS 解除  |  自動復歸：COS1 左切  |  ST/RST");
+
+            // 步序 23
+            DrawSfcStep(g, rx, 224, "23", "R", "升降馬達 R1 上升 (Y7)／黃燈 0.5s 閃爍 3~秒 T1", 325, 44,
+                isActive: _activeState == MachineState.Step23_HomingLiftUp);
+            DrawTransition(g, rx, 268, 298, "d0 (X6 升降上端點)");
+
+            // 步序 24
+            DrawSfcStep(g, rx, 298, "24", "R", "吸盤放 C- (Y6)／等待回原點與 T1", 325, 38,
+                isActive: _activeState == MachineState.Step24_HomingReleaseAndWaitT1);
+            DrawTransition(g, rx, 336, 368, "/PS1 (X5=OFF) & T1 (滿 3 秒)");
+
+            // 步序 25
+            DrawSfcStep(g, rx, 368, "25", "N", "機械停止(回機械原點)／待機燈亮／黃燈 YL 滅", 325, 42,
+                isActive: _activeState == MachineState.Step25_HomingComplete);
+            DrawTransition(g, rx, 410, 440, "↓ 回到步序 1 (待機狀態)");
+
+            // 註記框：有 "#" 記號者，為調機暫停點
+            var noteRect = new Rectangle(556, 480, 320, 34);
+            using (var noteBrush = new SolidBrush(Color.FromArgb(254, 243, 199)))
+            using (var notePen = new Pen(Color.FromArgb(217, 119, 6), 1.5f))
+            {
+                g.FillRectangle(noteBrush, noteRect);
+                g.DrawRectangle(notePen, noteRect);
+            }
+            DrawCenteredText(g, "※ 有 \"#\" 記號者，為調機暫停點（按 ST/RST 繼續）", _textBoldFont, Color.FromArgb(146, 64, 14), noteRect);
+
+            // ===== 右側下半：工作模式續接 % (步序 12 ~ 13) =====
+            DrawSectionTitle(g, new Rectangle(556, 540, 370, 32), "工作模式續接 % (步序 12 ~ 13)");
+            g.DrawString("% (承接步序 11 /PS1)", _textBoldFont, Brushes.DimGray, rx - 14, 582);
+            g.DrawLine(linePen, rx, 602, rx, 622);
+
+            // 步序 12
+            DrawSfcStep(g, rx, 622, "12", "S", "升降模組馬達旋轉 R1 上升回上位 (Y7 ON)", 325, 40,
+                isActive: _activeState == MachineState.Step12_LiftUpAfterDrop);
+            DrawTransition(g, rx, 662, 694, "d0 (X6 升降上端點)");
+
+            // 步序 13
+            DrawSfcStep(g, rx, 694, "13", "S", $"模式判別、清除記憶（已完成 {_completedCycles} 件）", 325, 40,
+                isActive: _activeState == MachineState.Step13_ModeJudgeAndClear);
+
+            // 步序 13 三分支說明
+            g.DrawLine(linePen, rx, 734, rx, 770);
+            g.DrawLine(linePen, rx, 756, rx + 260, 756);
+            g.DrawLine(linePen, rx + 130, 756, rx + 130, 790);
+            g.DrawLine(linePen, rx + 260, 756, rx + 260, 790);
+
+            g.DrawString("單一/調機\n  ↓ 回 1", _condFont, Brushes.Black, rx - 24, 776);
+            g.DrawString("連續未滿 4 件\n  ↓ 回 2", _condFont, Brushes.Black, rx + 96, 794);
+            g.DrawString("連續滿 4 件\n  ↓ 回 1", _condFont, Brushes.Black, rx + 226, 794);
+        }
+
+        private void DrawSectionTitle(Graphics g, Rectangle rect, string title)
+        {
+            using var bg = new SolidBrush(Color.FromArgb(241, 245, 249));
+            using var border = new Pen(Color.FromArgb(71, 85, 105), 1.5f);
+            g.FillRectangle(bg, rect);
+            g.DrawRectangle(border, rect);
+            DrawCenteredText(g, title, _titleFont, Color.FromArgb(15, 23, 42), rect);
+        }
+
+        private void DrawSfcStep(
+            Graphics g,
+            int centerX,
+            int y,
+            string stepNum,
+            string actionType,
+            string actionDesc,
+            int descWidth,
+            int height,
+            bool isInitial = false,
+            bool isActive = false,
+            bool isEmergency = false)
+        {
+            var numRect = new Rectangle(centerX - 18, y, 36, height);
+            var typeRect = new Rectangle(numRect.Right + 10, y, 28, height);
+            var descRect = new Rectangle(typeRect.Right, y, descWidth, height);
+
+            // 決定反白配色
+            Color fillBg;
+            Color textColor;
+            Color borderColor;
+
+            if (isActive)
+            {
+                if (isEmergency)
                 {
-                    item.Text = "⏸ " + item.Text;
-                    item.BackColor = Color.FromArgb(254, 243, 199);
-                    item.ForeColor = Color.FromArgb(146, 64, 14);
+                    fillBg = Color.FromArgb(220, 38, 38);
+                    borderColor = Color.FromArgb(153, 27, 27);
                 }
-                else if (isStandby)
+                else if (stepNum is "1" or "25")
                 {
-                    item.Text = "✔ " + item.Text;
-                    item.BackColor = Color.FromArgb(22, 163, 74);
-                    item.ForeColor = Color.White;
+                    fillBg = Color.FromArgb(22, 163, 74);
+                    borderColor = Color.FromArgb(21, 128, 61);
                 }
                 else
                 {
-                    item.Text = "▶ " + item.Text;
-                    item.BackColor = Color.FromArgb(37, 99, 235);
-                    item.ForeColor = Color.White;
+                    fillBg = Color.FromArgb(37, 99, 235);
+                    borderColor = Color.FromArgb(30, 64, 175);
                 }
-                item.Font = _boldListFont;
-                item.EnsureVisible();
+                textColor = Color.White;
             }
+            else
+            {
+                fillBg = Color.White;
+                textColor = Color.FromArgb(30, 41, 59);
+                borderColor = Color.FromArgb(51, 65, 85);
+            }
+
+            // 若為目前執行步序，外圍加上明顯反白光框
+            if (isActive)
+            {
+                var glowRect = new Rectangle(numRect.Left - 4, y - 4, descRect.Right - numRect.Left + 8, height + 8);
+                using var glowBrush = new SolidBrush(Color.FromArgb(45, fillBg));
+                g.FillRectangle(glowBrush, glowRect);
+            }
+
+            using var bgBrush = new SolidBrush(fillBg);
+            using var pen = new Pen(borderColor, isActive ? 2.4f : 1.4f);
+
+            // 編號框
+            g.FillRectangle(bgBrush, numRect);
+            g.DrawRectangle(pen, numRect);
+            if (isInitial)
+            {
+                g.DrawRectangle(pen, Rectangle.Inflate(numRect, -3, -3));
+            }
+            DrawCenteredText(g, stepNum, _stepNumFont, textColor, numRect);
+
+            // 連接短線
+            g.DrawLine(pen, numRect.Right, y + height / 2, typeRect.Left, y + height / 2);
+
+            // 動作類型框 (N / S / R / E)
+            g.FillRectangle(bgBrush, typeRect);
+            g.DrawRectangle(pen, typeRect);
+            DrawCenteredText(g, actionType, _stepNumFont, textColor, typeRect);
+
+            // 動作說明框
+            g.FillRectangle(bgBrush, descRect);
+            g.DrawRectangle(pen, descRect);
+
+            var paddedDesc = Rectangle.Inflate(descRect, -6, -2);
+            TextRenderer.DrawText(
+                g,
+                isActive ? $"▶ {actionDesc}" : actionDesc,
+                isActive ? _textBoldFont : _textFont,
+                paddedDesc,
+                textColor,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+        }
+
+        private void DrawTuningPauseBox(
+            Graphics g,
+            int centerX,
+            int y,
+            int descWidth,
+            int height,
+            string normalText,
+            string tuningText,
+            bool isActive)
+        {
+            using var linePen = new Pen(Color.FromArgb(51, 65, 85), 1.8f);
+            g.DrawLine(linePen, centerX, y, centerX, y + height);
+
+            var boxRect = new Rectangle(centerX + 28, y, descWidth + 28, height);
+            Color bg = isActive ? Color.FromArgb(217, 119, 6) : Color.FromArgb(255, 251, 235);
+            Color fg = isActive ? Color.White : Color.FromArgb(146, 64, 14);
+            Color border = isActive ? Color.FromArgb(146, 64, 14) : Color.FromArgb(217, 119, 6);
+
+            using var bgBrush = new SolidBrush(bg);
+            using var borderPen = new Pen(border, isActive ? 2.4f : 1.3f);
+            g.FillRectangle(bgBrush, boxRect);
+            g.DrawRectangle(borderPen, boxRect);
+
+            string text = isActive
+                ? $"⏸ 【調機暫停中】{tuningText}"
+                : $"{normalText}\n{tuningText}";
+            TextRenderer.DrawText(
+                g,
+                text,
+                isActive ? _textBoldFont : _condFont,
+                Rectangle.Inflate(boxRect, -6, -2),
+                fg,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        }
+
+        private void DrawTransition(Graphics g, int x, int y1, int y2, string label)
+        {
+            using var pen = new Pen(Color.FromArgb(51, 65, 85), 1.8f);
+            g.DrawLine(pen, x, y1, x, y2);
+            int midY = (y1 + y2) / 2;
+            DrawCondTick(g, x, midY, label);
+        }
+
+        private void DrawCondTick(Graphics g, int x, int y, string label)
+        {
+            using var pen = new Pen(Color.FromArgb(30, 41, 59), 2.2f);
+            g.DrawLine(pen, x - 9, y, x + 9, y);
+            using var brush = new SolidBrush(Color.FromArgb(51, 65, 85));
+            g.DrawString(label, _condFont, brush, x + 13, y - 8);
+        }
+
+        private static void DrawCenteredText(Graphics g, string text, Font font, Color color, Rectangle rect)
+        {
+            TextRenderer.DrawText(
+                g,
+                text,
+                font,
+                rect,
+                color,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 }
