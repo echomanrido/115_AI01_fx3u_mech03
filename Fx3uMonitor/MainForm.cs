@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Fx3uMonitor.Automation;
+using Fx3uMonitor.DigitalTwin;
 using Fx3uMonitor.Plc;
 
 namespace Fx3uMonitor;
@@ -21,6 +23,9 @@ public partial class MainForm : Form
     private WorkflowMonitorForm? _workflowForm;
     private Mech03Snapshot? _lastAutoSnapshot;
     private PanelInputs _lastPanelInputs;
+
+    // ===== Step 3 3D 數位孿生本機伺服器 =====
+    private DigitalTwinServer? _digitalTwinServer;
 
     public MainForm()
     {
@@ -149,6 +154,7 @@ public partial class MainForm : Form
         ApplyXStatesToUi(_currentXStates);
         ApplyYStatesToUi(_currentYStates);
         UpdateConnectionUiState(false);
+        BroadcastDigitalTwinState();
     }
 
     private void UpdateConnectionUiState(bool connected)
@@ -264,6 +270,120 @@ public partial class MainForm : Form
         }
     }
 
+    // ===== Step 3 3D 數位孿生伺服器整合 =====
+
+    private void BtnOpenDigitalTwin_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (_digitalTwinServer is null)
+            {
+                _digitalTwinServer = new DigitalTwinServer();
+                _digitalTwinServer.LogEmitted += AppendLog;
+            }
+
+            if (!_digitalTwinServer.IsRunning)
+            {
+                _digitalTwinServer.Start();
+                btnOpenDigitalTwin.BackColor = Color.FromArgb(15, 118, 110);
+                BroadcastDigitalTwinState();
+            }
+
+            Process.Start(new ProcessStartInfo(_digitalTwinServer.BaseUrl)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[錯誤] 啟動或開啟 3D 數位孿生失敗：{ex.Message}");
+            MessageBox.Show(
+                $"無法啟動或開啟 3D 數位孿生：\n{ex.Message}\n\n若連接埠 5088 已被佔用，請關閉佔用該埠的程式後重試。",
+                "3D 數位孿生錯誤",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+    }
+
+    private DigitalTwinStateDto BuildDigitalTwinStateDto()
+    {
+        bool connected = _plcClient is { IsConnected: true };
+        string connectionInfo = connected && _plcClient is not null ? _plcClient.ConnectionInfo : "尚未連線";
+        Mech03Snapshot? snapshot = _autoControlEnabled ? _lastAutoSnapshot : null;
+
+        string sfcStepCode = snapshot is not null
+            ? snapshot.SfcStepCode
+            : connected
+                ? "MANUAL"
+                : "IDLE";
+
+        string stateName = snapshot is not null
+            ? snapshot.StateDisplayName
+            : connected
+                ? "手動 I/O 監控模式"
+                : "尚未連線";
+
+        string statusMessage = snapshot is not null
+            ? snapshot.StatusMessage
+            : connected
+                ? $"已連線至 {connectionInfo}（手動監控中）"
+                : "尚未連線至 PLC";
+
+        WorkSubMode subMode = snapshot?.ActiveWorkSubMode ?? _lastPanelInputs.WorkSubMode;
+
+        return new DigitalTwinStateDto
+        {
+            Timestamp = DateTimeOffset.Now.ToString("O"),
+            Connected = connected,
+            ConnectionInfo = connectionInfo,
+            AutoControlEnabled = _autoControlEnabled,
+            X = (bool[])_currentXStates.Clone(),
+            Y = (bool[])_currentYStates.Clone(),
+            SfcStepCode = sfcStepCode,
+            StateName = stateName,
+            StatusMessage = statusMessage,
+            WorkSubMode = Mech03Controller.GetSubModeName(subMode),
+            CompletedCycles = snapshot?.CompletedCycles ?? 0,
+            TargetCycles = snapshot?.TargetCycles ?? 1,
+            DirectionPulseK = snapshot?.DirectionPulseK ?? 0,
+            PickDirectionPlus90 = snapshot?.PickDirectionPlus90,
+            IsAtOrigin = snapshot?.IsAtOrigin ?? Mech03Controller.IsAtMechanicalOrigin(_currentXStates)
+        };
+    }
+
+    private void BroadcastDigitalTwinState()
+    {
+        if (_digitalTwinServer is not { IsRunning: true })
+        {
+            return;
+        }
+
+        _digitalTwinServer.BroadcastState(BuildDigitalTwinStateDto());
+    }
+
+    private void StopAndDisposeDigitalTwinServer()
+    {
+        if (_digitalTwinServer is null)
+        {
+            return;
+        }
+
+        _digitalTwinServer.LogEmitted -= AppendLog;
+        try
+        {
+            _digitalTwinServer.Stop();
+        }
+        catch
+        {
+            // 忽略關閉時的例外
+        }
+        finally
+        {
+            _digitalTwinServer.Dispose();
+            _digitalTwinServer = null;
+        }
+    }
+
     private void StopAutoControl(bool logReason)
     {
         if (!_autoControlEnabled)
@@ -284,6 +404,7 @@ public partial class MainForm : Form
 
         UpdateManualYButtonsEnabled();
         UpdateWorkflowWindow();
+        BroadcastDigitalTwinState();
 
         if (logReason)
         {
@@ -339,6 +460,7 @@ public partial class MainForm : Form
             await _plcClient.ForceYAsync(Mech03IoMap.Y0_PusherExtend_A, true);
             _currentYStates[Mech03IoMap.Y0_PusherExtend_A] = true;
             ApplyYStatesToUi(_currentYStates);
+            BroadcastDigitalTwinState();
             sw.Restart();
 
             const int maxPushTimeoutMs = 6000;
@@ -369,6 +491,7 @@ public partial class MainForm : Form
 
                 Array.Copy(x, _currentXStates, Fx3uProtocol.PointCount);
                 ApplyXStatesToUi(_currentXStates);
+                BroadcastDigitalTwinState();
 
                 if (x[Mech03IoMap.X0_PusherFront_a1])
                 {
@@ -407,6 +530,7 @@ public partial class MainForm : Form
             _currentYStates[Mech03IoMap.Y3_RotaryPlus90_B1] = pickPlus90;
             _currentYStates[Mech03IoMap.Y4_RotaryMinus90_B2] = !pickPlus90;
             ApplyYStatesToUi(_currentYStates);
+            BroadcastDigitalTwinState();
 
             string targetAngleText = pickPlus90 ? "+90° (Y3 ON / 等 X3 b1)" : "-90° (Y4 ON / 等 X4 b2)";
             AppendLog($"[專測旋轉] 驅動旋轉缸轉至 {targetAngleText}...");
@@ -419,6 +543,7 @@ public partial class MainForm : Form
                 bool[] x = await _plcClient.ReadX0ToX17Async();
                 Array.Copy(x, _currentXStates, Fx3uProtocol.PointCount);
                 ApplyXStatesToUi(_currentXStates);
+                BroadcastDigitalTwinState();
 
                 bool reached = pickPlus90
                     ? x[Mech03IoMap.X3_RotaryPlus90_b1]
@@ -455,6 +580,7 @@ public partial class MainForm : Form
                     _currentYStates[Mech03IoMap.Y3_RotaryPlus90_B1] = false;
                     _currentYStates[Mech03IoMap.Y4_RotaryMinus90_B2] = false;
                     ApplyYStatesToUi(_currentYStates);
+                    BroadcastDigitalTwinState();
                     AppendLog("[專測復原] 已送出 Y0/Y3/Y4 OFF，推料缸退回後端點。");
                 }
             }
@@ -632,6 +758,7 @@ public partial class MainForm : Form
             }
 
             ApplyYStatesToUi(_currentYStates);
+            BroadcastDigitalTwinState();
 
             lblConnectionStatus.Text = $"狀態：已連線 — {_plcClient.ConnectionInfo}（更新：{DateTime.Now:HH:mm:ss.f}）";
             lblConnectionStatus.ForeColor = Color.FromArgb(21, 128, 61);
@@ -782,6 +909,7 @@ public partial class MainForm : Form
             bool[] latestY = await _plcClient.ReadY0ToY17Async();
             Array.Copy(latestY, _currentYStates, Fx3uProtocol.PointCount);
             ApplyYStatesToUi(_currentYStates);
+            BroadcastDigitalTwinState();
         }
         catch (Exception ex)
         {
@@ -886,6 +1014,7 @@ public partial class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         DisconnectPlc();
+        StopAndDisposeDigitalTwinServer();
         base.OnFormClosing(e);
     }
 }

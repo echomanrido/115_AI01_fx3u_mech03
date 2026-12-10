@@ -1,0 +1,1175 @@
+/**
+ * 機電整合丙級第三題 3D 數位孿生 — 主控邏輯 (虛實同動 + 單純模擬)
+ */
+import { Mech03Scene } from './mech03_scene.js';
+
+// ===== I/O 索引常數（與 C# Mech03IoMap.cs 完全一致）=====
+const IO = {
+  X0_A1: 0,
+  X1_A0: 1,
+  X2_B0: 2,
+  X3_B1: 3,
+  X4_B2: 4,
+  X5_PS1: 5,
+  X6_D0: 6,
+  X7_D1: 7,
+  X10_S1: 8,
+  X13_COS1: 11,
+  X14_COS2_L: 12,
+  X15_COS2_R: 13,
+  X16_ST_RST: 14,
+  X17_EMS_NC: 15,
+
+  Y0_PUSHER: 0,
+  Y3_ROT_P90: 3,
+  Y4_ROT_M90: 4,
+  Y5_VAC_ON: 5,
+  Y6_VAC_OFF: 6,
+  Y7_LIFT: 7,
+  Y15_RL: 13,
+  Y16_YL: 14,
+  Y17_GL: 15,
+};
+
+const X_HUD_ITEMS = [
+  { idx: IO.X0_A1, label: 'X0 a1 推料前', cls: 'led-cyan' },
+  { idx: IO.X1_A0, label: 'X1 a0 推料後', cls: '' },
+  { idx: IO.X2_B0, label: 'X2 b0 旋轉0°', cls: '' },
+  { idx: IO.X3_B1, label: 'X3 b1 +90°', cls: 'led-amber' },
+  { idx: IO.X4_B2, label: 'X4 b2 -90°', cls: 'led-cyan' },
+  { idx: IO.X5_PS1, label: 'X5 ps1 真空', cls: 'led-cyan' },
+  { idx: IO.X6_D0, label: 'X6 d0 升降上', cls: '' },
+  { idx: IO.X7_D1, label: 'X7 d1 升降下', cls: 'led-cyan' },
+  { idx: IO.X10_S1, label: 'X10 s1 方向', cls: 'led-red' },
+  { idx: IO.X13_COS1, label: 'X13 COS1', cls: '' },
+  { idx: IO.X14_COS2_L, label: 'X14 COS2_L', cls: '' },
+  { idx: IO.X15_COS2_R, label: 'X15 COS2_R', cls: '' },
+  { idx: IO.X16_ST_RST, label: 'X16 ST/RST', cls: 'led-cyan' },
+  { idx: IO.X17_EMS_NC, label: 'X17 EMS(NC)', cls: '' },
+];
+
+const Y_HUD_ITEMS = [
+  { idx: IO.Y0_PUSHER, label: 'Y0 A 推料伸', cls: 'led-cyan' },
+  { idx: IO.Y3_ROT_P90, label: 'Y3 B1 +90°', cls: 'led-amber' },
+  { idx: IO.Y4_ROT_M90, label: 'Y4 B2 -90°', cls: 'led-cyan' },
+  { idx: IO.Y5_VAC_ON, label: 'Y5 C+ 吸盤吸', cls: 'led-cyan' },
+  { idx: IO.Y6_VAC_OFF, label: 'Y6 C- 吸盤放', cls: 'led-amber' },
+  { idx: IO.Y7_LIFT, label: 'Y7 D 升降馬達', cls: 'led-cyan' },
+  { idx: IO.Y15_RL, label: 'Y15 RL 紅燈', cls: 'led-red' },
+  { idx: IO.Y16_YL, label: 'Y16 YL 黃燈', cls: 'led-amber' },
+  { idx: IO.Y17_GL, label: 'Y17 GL 綠燈', cls: '' },
+];
+
+// ===== 單純模擬引擎（完整實作機丙第三題 SFC 與物理機構）=====
+class StandaloneSimulator {
+  constructor(scene) {
+    this.scene = scene;
+    this.speed = 1.0;
+
+    // 倉匣排隊清單（索引 0 為最底層，下一個推出）
+    this.magQueue = [];
+
+    // 物理位置狀態
+    this.pusherExt = 0;       // 0 (a0) ~ 1 (a1)
+    this.liftPos = 0;         // 0 (d0 上) ~ 1 (d1 下)
+    this.rotaryAngle = 0;     // -90, 0, +90
+    this.vacuumHeld = false;  // ps1 真空保持狀態
+    this.motorSpinning = false;
+
+    // 目標位置（供手動單動與自動流程共用）
+    this.targetPusher = 0;
+    this.targetLift = 0;
+    this.targetRotary = 0;
+
+    // SFC 狀態機變數
+    this.stepCode = 'INIT';
+    this.stateName = '未復歸（請先復歸）';
+    this.statusMessage = '系統已就緒，請先點擊「復歸 (23→25→1)」回機械原點，或使用手動測試。';
+    this.workSubMode = '單一循環';
+    this.completedCycles = 0;
+    this.targetCycles = 1;
+    this.directionPulseK = 0;
+    this.pickDirectionPlus90 = null;
+    this.emsLatched = false;
+    this.manualJogActive = false;
+
+    // 內部計時與邊緣偵測
+    this.homingElapsed = 0;
+    this.stepTimer = 0;
+    this.prevS1 = false;
+    this.activePartNotch = 'left';
+
+    this.x = new Array(16).fill(false);
+    this.y = new Array(16).fill(false);
+
+    // 預設填滿 4 顆交替方向與銀/黃交替材質料件
+    this.materialMode = 'mixed'; // 'metal' | 'plastic' | 'mixed'
+    this.fillRandomMagazine(true);
+    this._syncIoFromPhysics(0);
+  }
+
+  _resolveMaterial(index = 0) {
+    if (this.materialMode === 'metal') return 'metal';
+    if (this.materialMode === 'plastic') return 'plastic';
+    return index % 2 === 0 ? 'metal' : 'plastic';
+  }
+
+  fillRandomMagazine(alternating = false) {
+    this.magQueue = [];
+    for (let i = 0; i < 4; i++) {
+      const notchSide = alternating
+        ? (i % 2 === 0 ? 'left' : 'right')
+        : (Math.random() < 0.5 ? 'left' : 'right');
+      const material = this.materialMode === 'mixed' && !alternating
+        ? (Math.random() < 0.5 ? 'metal' : 'plastic')
+        : this._resolveMaterial(i);
+      this.magQueue.push({ notchSide, material });
+    }
+    this.scene.setMagazineWorkpieces(this.magQueue);
+  }
+
+  addWorkpiece(notchSide, explicitMaterial = null) {
+    if (this.magQueue.length >= 4) return false;
+    const material = explicitMaterial
+      || (this.materialMode === 'mixed'
+        ? (Math.random() < 0.5 ? 'metal' : 'plastic')
+        : this.materialMode);
+    this.magQueue.push({ notchSide, material });
+    this.scene.pushMagazineWorkpiece(notchSide, material);
+    return true;
+  }
+
+  // ===== 自動指令 =====
+  startHoming() {
+    if (this.emsLatched) {
+      this.statusMessage = '[步序 22] 請先再次點擊「緊急停止 (EMS)」解除急停後再復歸！';
+      return;
+    }
+    this.manualJogActive = false;
+    this.stepCode = '23';
+    this.stateName = '步序 23 [R] 升降 R1 上升／黃燈 0.5s 閃爍 T1 (d0)';
+    this.statusMessage = '執行自動復歸：升降回上位 (d0)、黃燈 0.5 秒閃爍 3 秒 (T1)...';
+    this.homingElapsed = 0;
+    this.completedCycles = 0;
+    this.directionPulseK = 0;
+    this.pickDirectionPlus90 = null;
+    this.targetPusher = 0;
+    this.targetLift = 0;
+    this.targetRotary = 0;
+  }
+
+  startCycle(mode) {
+    if (this.emsLatched) {
+      this.statusMessage = '[步序 22] 緊急停止中，無法啟動循環。';
+      return;
+    }
+    if (this.stepCode !== '1') {
+      this.statusMessage = '請先完成「復歸 (23→25→1)」回到步序 1 待機狀態再啟動！';
+      return;
+    }
+    if (this.magQueue.length === 0) {
+      // 若倉匣為空，自動補滿方便演示
+      this.fillRandomMagazine(true);
+    }
+
+    this.manualJogActive = false;
+    if (mode === 'single') {
+      this.workSubMode = '單一循環';
+      this.targetCycles = 1;
+    } else if (mode === 'continuous') {
+      this.workSubMode = '連續循環 (4件)';
+      this.targetCycles = 4;
+      if (this.magQueue.length < 4) {
+        while (this.magQueue.length < 4) {
+          this.addWorkpiece(this.magQueue.length % 2 === 0 ? 'left' : 'right');
+        }
+      }
+    } else {
+      this.workSubMode = '指定功能 (調機 #)';
+      this.targetCycles = 1;
+    }
+
+    this.completedCycles = 0;
+    this._enterStep02Push();
+  }
+
+  continueTuning() {
+    if (this.stepCode === '5#') {
+      this._enterStep06Suction();
+    } else if (this.stepCode === '10#') {
+      this._enterStep11Release();
+    }
+  }
+
+  toggleEms() {
+    this.emsLatched = !this.emsLatched;
+    if (this.emsLatched) {
+      this.manualJogActive = false;
+      this.stepCode = '22';
+      this.stateName = '步序 22 [E] 緊急停止／推料缸後退／燈號全滅';
+      this.statusMessage = '[步序 22] 緊急停止 (EMS)！推料缸後退 (Y0 OFF)、馬達斷電、燈號全滅。';
+      this.targetPusher = 0;
+      this.motorSpinning = false;
+      this.completedCycles = 0;
+      this.directionPulseK = 0;
+      this.pickDirectionPlus90 = null;
+    } else {
+      this.statusMessage = '[步序 22] 急停已解除，請按下「復歸 (23→25→1)」回機械原點。';
+    }
+  }
+
+  // ===== 手動單動測試 (Jog) =====
+  jogPusher(extend) {
+    if (this.emsLatched) return;
+    this.manualJogActive = true;
+    this.stepCode = 'INIT';
+    this.stateName = '手動單動測試模式';
+    if (extend) {
+      if (!this.scene.activeWorkpiece && this.magQueue.length > 0) {
+        const next = this.magQueue.shift();
+        this.activePartNotch = next.notchSide;
+        this.scene.popBottomForPush();
+      }
+      this.targetPusher = 1;
+      this.statusMessage = '手動測試：推料缸 A 伸出 (Y0 ON)';
+    } else {
+      this.targetPusher = 0;
+      this.statusMessage = '手動測試：推料缸 A 縮回 (Y0 OFF)';
+    }
+  }
+
+  jogRotary(deg) {
+    if (this.emsLatched) return;
+    this.manualJogActive = true;
+    this.stepCode = 'INIT';
+    this.stateName = '手動單動測試模式';
+    this.targetRotary = deg;
+    this.statusMessage = `手動測試：迴轉缸 B 轉至 ${deg > 0 ? '+90°' : deg < 0 ? '-90°' : '0°'}`;
+  }
+
+  jogLift(down) {
+    if (this.emsLatched) return;
+    this.manualJogActive = true;
+    this.stepCode = 'INIT';
+    this.stateName = '手動單動測試模式';
+    this.targetLift = down ? 1 : 0;
+    this.statusMessage = down ? '手動測試：升降模組 D 下降至 d1' : '手動測試：升降模組 D 上升至 d0';
+  }
+
+  jogVacuum(suck) {
+    if (this.emsLatched) return;
+    this.manualJogActive = true;
+    this.stepCode = 'INIT';
+    this.stateName = '手動單動測試模式';
+    if (suck) {
+      this.vacuumHeld = true;
+      if (this.liftPos > 0.75) {
+        this.scene.attachActiveWorkpieceToCup();
+      }
+      this.statusMessage = '手動測試：真空吸盤 C+ 吸取 (Y5 ON / ps1 ON)';
+    } else {
+      this.vacuumHeld = false;
+      this.scene.releaseWorkpieceToChute();
+      this.statusMessage = '手動測試：真空吸盤 C- 放氣 (Y6 ON / ps1 OFF)';
+    }
+  }
+
+  // ===== 內部步序轉移 =====
+  _enterStep02Push() {
+    if (this.magQueue.length === 0) {
+      this.fillRandomMagazine(true);
+    }
+    const next = this.magQueue.shift();
+    this.activePartNotch = next.notchSide;
+    this.scene.popBottomForPush();
+
+    this.stepCode = '2';
+    this.stateName = '步序 2 [S] 推出工件 A／s1 驅動計數器 k';
+    this.statusMessage = `推出第 ${this.completedCycles + 1} 顆料件，感測器 s1 偵測凹槽脈波中...`;
+    this.directionPulseK = 0;
+    this.pickDirectionPlus90 = null;
+    this.prevS1 = false;
+    this.targetPusher = 1;
+    this.stepTimer = 0;
+  }
+
+  _enterStep06Suction() {
+    this.stepCode = '6';
+    this.stateName = '步序 6 [S] 真空吸盤吸 C+ (ps1)';
+    this.statusMessage = '真空吸盤啟動吸取 (Y5)，等待真空開關 ps1 ON...';
+    this.stepTimer = 0;
+  }
+
+  _enterStep11Release() {
+    this.stepCode = '11';
+    this.stateName = '步序 11 [S] 吸盤放 C- (/PS1)';
+    this.statusMessage = '真空吸盤放氣 (Y6)，料件沿出料斜坡滑落排料區！';
+    this.vacuumHeld = false;
+    this.scene.releaseWorkpieceToChute();
+    this.stepTimer = 0;
+  }
+
+  // ===== 每幀物理與狀態機更新 =====
+  tick(rawDt) {
+    const dt = rawDt * this.speed;
+    this.stepTimer += dt;
+
+    // 1. 致動器物理速度模擬
+    const pushSpeed = 1.45;
+    const liftSpeed = 1.35;
+    const rotSpeed = 195; // deg/s
+
+    if (this.stepCode !== '22' || this.targetPusher < this.pusherExt) {
+      this.pusherExt = moveToward(this.pusherExt, this.targetPusher, pushSpeed * dt);
+    }
+
+    if (this.stepCode !== '22') {
+      const prevLift = this.liftPos;
+      this.liftPos = moveToward(this.liftPos, this.targetLift, liftSpeed * dt);
+      this.motorSpinning = Math.abs(this.liftPos - prevLift) > 0.0001;
+      this.rotaryAngle = moveToward(this.rotaryAngle, this.targetRotary, rotSpeed * dt);
+    } else {
+      this.motorSpinning = false;
+    }
+
+    // 2. 物理模擬姿勢感測器 s1 (X10) 訊號：當料件推經 z = -0.85 (pusherExt ≈ 0.25 ~ 0.78)
+    let s1Now = false;
+    if (this.scene.activeWorkpiece && this.scene.activeWorkpiece.state !== 'attached') {
+      const p = this.pusherExt;
+      if (this.activePartNotch === 'left') {
+        // 凹槽在左（面對 s1）：前實牆 (0.24~0.44) → 凹槽缺口 (0.44~0.60 OFF) → 後實牆 (0.60~0.78) => 產生 2 個脈波 (k=2)
+        s1Now = (p >= 0.24 && p <= 0.44) || (p >= 0.60 && p <= 0.78);
+      } else {
+        // 凹槽在右（左側為連續實面）：全程感應 (0.24~0.78) => 產生 1 個脈波 (k=1)
+        s1Now = p >= 0.24 && p <= 0.78;
+      }
+    }
+
+    if (this.stepCode === '2') {
+      if (s1Now && !this.prevS1) {
+        this.directionPulseK += 1;
+      }
+      this.prevS1 = s1Now;
+    } else {
+      this.prevS1 = s1Now;
+    }
+
+    // 3. SFC 狀態機推進
+    switch (this.stepCode) {
+      case '23': {
+        this.homingElapsed += dt;
+        this.targetLift = 0;
+        this.targetPusher = 0;
+        this.targetRotary = 0;
+        if (this.liftPos <= 0.01) {
+          this.stepCode = '24';
+          this.stateName = '步序 24 [R] 吸盤放 C- (/PS1 & T1)';
+          this.statusMessage = '已達上位 d0，執行吸盤放氣 C- 並等待復歸計時 T1 (3 秒)...';
+          this.vacuumHeld = false;
+          this.scene.releaseWorkpieceToChute();
+        }
+        break;
+      }
+      case '24': {
+        this.homingElapsed += dt;
+        if (!this.vacuumHeld && this.homingElapsed >= 3.0) {
+          this.stepCode = '25';
+          this.stateName = '步序 25 [N] 機械停止回原點／待機燈亮／黃燈滅';
+          this.statusMessage = '復歸完成！回到機械原點，轉入步序 1 待機。';
+          this.stepTimer = 0;
+        }
+        break;
+      }
+      case '25': {
+        if (this.stepTimer >= 0.35) {
+          this.stepCode = '1';
+          this.stateName = '步序 1 [N] 系統初始／待機燈亮／運轉燈滅';
+          this.statusMessage = '機械原點就緒 (GL 亮)，請選擇單一循環、連續循環或調機步進。';
+        }
+        break;
+      }
+      case '2': {
+        if (this.pusherExt >= 0.99) {
+          this.stepCode = '3';
+          this.stateName = '步序 3 [S] 料件方向判別 (k=2左 / k=1右)';
+          this.stepTimer = 0;
+          const isLeft = this.directionPulseK >= 2;
+          this.pickDirectionPlus90 = !isLeft;
+          this.statusMessage = isLeft
+            ? `判別完成：k=${this.directionPulseK} (凹槽在左) → 進入步序 4 轉 -90°`
+            : `判別完成：k=${this.directionPulseK} (凹槽在右) → 進入步序 4' 轉 +90°`;
+        }
+        break;
+      }
+      case '3': {
+        if (this.stepTimer >= 0.30) {
+          if (this.pickDirectionPlus90 === false) {
+            this.stepCode = '4';
+            this.stateName = '步序 4 [S] 迴轉缸轉至 -90° (b2)';
+            this.statusMessage = '迴轉缸轉至 -90° (Y4)，等待端點 b2 (X4)...';
+            this.targetRotary = -90;
+          } else {
+            this.stepCode = "4'";
+            this.stateName = "步序 4' [S] 迴轉缸轉至 +90° (b1)";
+            this.statusMessage = '迴轉缸轉至 +90° (Y3)，等待端點 b1 (X3)...';
+            this.targetRotary = 90;
+          }
+        }
+        break;
+      }
+      case '4':
+      case "4'": {
+        if (Math.abs(this.rotaryAngle - this.targetRotary) < 1.0) {
+          this.stepCode = '5';
+          this.stateName = '步序 5 [S] 升降馬達 R1 下降 (d1)';
+          this.statusMessage = '升降模組下降 (Y7) 準備吸料，等待下端點 d1 (X7)...';
+          this.targetLift = 1;
+        }
+        break;
+      }
+      case '5': {
+        if (this.liftPos >= 0.99) {
+          if (this.workSubMode.includes('調機')) {
+            this.stepCode = '5#';
+            this.stateName = '調機暫停點 #1 (步序 5→6，等待 ST)';
+            this.statusMessage = '【調機暫停 #1】已下降至吸料位，請點擊「▶ 調機繼續 (ST)」進入步序 6 吸料。';
+          } else {
+            this._enterStep06Suction();
+          }
+        }
+        break;
+      }
+      case '6': {
+        if (this.stepTimer >= 0.35) {
+          this.vacuumHeld = true;
+          this.scene.attachActiveWorkpieceToCup();
+          this.stepCode = '7';
+          this.stateName = '步序 7 [S] 推料缸後退 (a0)';
+          this.statusMessage = '已吸取料件 (ps1 ON)，推料缸退回後位 a0 (X1)...';
+          this.targetPusher = 0;
+        }
+        break;
+      }
+      case '7': {
+        if (this.pusherExt <= 0.01) {
+          this.stepCode = '8';
+          this.stateName = '步序 8 [S] 升降馬達 R1 上升 (d0)';
+          this.statusMessage = '升降模組帶料上升 (Y7) 至上位 d0 (X6)...';
+          this.targetLift = 0;
+        }
+        break;
+      }
+      case '8': {
+        if (this.liftPos <= 0.01) {
+          this.stepCode = '9';
+          this.stateName = '步序 9 [S] 迴轉缸轉至 0° (Y3+Y4 / b0)';
+          this.statusMessage = '迴轉缸轉正至 0° (凹槽統一朝後)，等待 b0 (X2)...';
+          this.targetRotary = 0;
+        }
+        break;
+      }
+      case '9': {
+        if (Math.abs(this.rotaryAngle) < 1.0) {
+          this.stepCode = '10';
+          this.stateName = '步序 10 [S] 升降馬達 R1 下降排料 (d1)';
+          this.statusMessage = '升降模組下降 (Y7) 至排料位 d1 (X7)...';
+          this.targetLift = 1;
+        }
+        break;
+      }
+      case '10': {
+        if (this.liftPos >= 0.99) {
+          if (this.workSubMode.includes('調機')) {
+            this.stepCode = '10#';
+            this.stateName = '調機暫停點 #2 (步序 10→11，等待 ST)';
+            this.statusMessage = '【調機暫停 #2】已下降至排料位，請點擊「▶ 調機繼續 (ST)」放氣排料。';
+          } else {
+            this._enterStep11Release();
+          }
+        }
+        break;
+      }
+      case '11': {
+        if (this.stepTimer >= 0.45) {
+          this.stepCode = '12';
+          this.stateName = '步序 12 [S] 升降馬達 R1 上升 (d0)';
+          this.statusMessage = '排料完成，升降模組上升回上位 d0 (X6)...';
+          this.targetLift = 0;
+        }
+        break;
+      }
+      case '12': {
+        if (this.liftPos <= 0.01) {
+          this.completedCycles += 1;
+          this.stepCode = '13';
+          this.stateName = '步序 13 [S] 模式判別、清除記憶';
+          this.statusMessage = `已完成 ${this.completedCycles} / ${this.targetCycles} 件。`;
+          this.stepTimer = 0;
+        }
+        break;
+      }
+      case '13': {
+        if (this.stepTimer >= 0.35) {
+          if (this.completedCycles < this.targetCycles) {
+            this._enterStep02Push();
+          } else {
+            this.stepCode = '1';
+            this.stateName = '步序 1 [N] 系統初始／待機燈亮／運轉燈滅';
+            this.statusMessage = `循環完成 (${this.completedCycles} 件)！已統一凹槽朝後排列於出料區。`;
+          }
+        }
+        break;
+      }
+      default:
+        break;
+    }
+
+    this._syncIoFromPhysics(s1Now);
+  }
+
+  _syncIoFromPhysics(s1Now) {
+    const x = this.x.fill(false);
+    const y = this.y.fill(false);
+
+    // 輸入 X
+    x[IO.X0_A1] = this.pusherExt >= 0.96;
+    x[IO.X1_A0] = this.pusherExt <= 0.04;
+    x[IO.X2_B0] = Math.abs(this.rotaryAngle) <= 2.5;
+    x[IO.X3_B1] = this.rotaryAngle >= 87.5;
+    x[IO.X4_B2] = this.rotaryAngle <= -87.5;
+    x[IO.X5_PS1] = this.vacuumHeld;
+    x[IO.X6_D0] = this.liftPos <= 0.04;
+    x[IO.X7_D1] = this.liftPos >= 0.96;
+    x[IO.X10_S1] = !!s1Now;
+    x[IO.X13_COS1] = !['INIT', '22', '23', '24', '25'].includes(this.stepCode);
+    x[IO.X14_COS2_L] = this.workSubMode.includes('調機');
+    x[IO.X15_COS2_R] = this.workSubMode.includes('連續');
+    x[IO.X17_EMS_NC] = !this.emsLatched;
+
+    // 輸出 Y
+    y[IO.Y0_PUSHER] = this.targetPusher > 0.5 && this.stepCode !== '22';
+    if (this.stepCode !== '22') {
+      if (this.targetRotary > 45) y[IO.Y3_ROT_P90] = true;
+      else if (this.targetRotary < -45) y[IO.Y4_ROT_M90] = true;
+      else if (this.stepCode === '9' || (this.manualJogActive && Math.abs(this.rotaryAngle) > 2)) {
+        y[IO.Y3_ROT_P90] = true;
+        y[IO.Y4_ROT_M90] = true;
+      }
+    }
+    y[IO.Y5_VAC_ON] = this.stepCode === '6' || (this.manualJogActive && this.vacuumHeld);
+    y[IO.Y6_VAC_OFF] = this.stepCode === '11' || this.stepCode === '24';
+    y[IO.Y7_LIFT] = this.motorSpinning;
+
+    // 三色警示燈塔
+    if (this.stepCode === '1' || this.stepCode === '25') {
+      y[IO.Y17_GL] = true;
+    } else if (this.stepCode === '23' || this.stepCode === '24') {
+      // 0.5s 閃爍黃燈
+      y[IO.Y16_YL] = Math.floor(this.homingElapsed / 0.5) % 2 === 0;
+    } else if (
+      ['2', '3', '4', "4'", '5', '5#', '6', '7', '8', '9', '10', '10#', '11', '12', '13'].includes(this.stepCode)
+    ) {
+      y[IO.Y15_RL] = true;
+    }
+  }
+
+  getDto() {
+    const isAtOrigin = this.x[IO.X1_A0] && this.x[IO.X6_D0] && !this.x[IO.X5_PS1];
+    return {
+      timestamp: new Date().toISOString(),
+      connected: true,
+      connectionInfo: 'Standalone Simulator',
+      autoControlEnabled: !this.manualJogActive,
+      x: [...this.x],
+      y: [...this.y],
+      sfcStepCode: this.stepCode,
+      stateName: this.stateName,
+      statusMessage: this.statusMessage,
+      workSubMode: this.workSubMode,
+      completedCycles: this.completedCycles,
+      targetCycles: this.targetCycles,
+      directionPulseK: this.directionPulseK,
+      pickDirectionPlus90: this.pickDirectionPlus90,
+      isAtOrigin,
+    };
+  }
+
+  getSceneVisualState() {
+    return {
+      pusherExt: this.pusherExt,
+      liftPos: this.liftPos,
+      rotaryAngleDeg: this.rotaryAngle,
+      motorSpinning: this.motorSpinning,
+      vacuumActive: this.vacuumHeld,
+      lamps: {
+        rl: this.y[IO.Y15_RL],
+        yl: this.y[IO.Y16_YL],
+        gl: this.y[IO.Y17_GL],
+      },
+      sensors: {
+        a1: this.x[IO.X0_A1],
+        a0: this.x[IO.X1_A0],
+        b0: this.x[IO.X2_B0],
+        b1: this.x[IO.X3_B1],
+        b2: this.x[IO.X4_B2],
+        ps1: this.x[IO.X5_PS1],
+        d0: this.x[IO.X6_D0],
+        d1: this.x[IO.X7_D1],
+        s1: this.x[IO.X10_S1],
+      },
+    };
+  }
+}
+
+// ===== 虛實同動連線管理器 (WebSocket + HTTP 輪詢降級) =====
+class LiveSyncClient {
+  constructor(scene, onStateUpdate, onConnStatusChange) {
+    this.scene = scene;
+    this.onStateUpdate = onStateUpdate;
+    this.onConnStatusChange = onConnStatusChange;
+
+    this.active = false;
+    this.ws = null;
+    this.reconnectTimer = null;
+    this.pollTimer = null;
+    this.transport = 'disconnected'; // 'ws' | 'polling' | 'disconnected'
+
+    // 供 3D 場景使用的即時目標與邊緣偵測
+    this.latestDto = null;
+    this.livePusher = 0;
+    this.liveLift = 0;
+    this.liveRotary = 0;
+    this.prevY0 = false;
+    this.prevPs1 = false;
+    this.prevStep = '';
+
+    const host = window.location.protocol.startsWith('http') && window.location.host
+      ? window.location.host
+      : 'localhost:5088';
+    const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const httpProto = window.location.protocol === 'https:' ? 'https:' : 'http:';
+    this.wsUrl = `${wsProto}//${host}/ws`;
+    this.apiUrl = `${httpProto}//${host}/api/state`;
+  }
+
+  start() {
+    if (this.active) return;
+    this.active = true;
+    this._connectWs();
+  }
+
+  stop() {
+    this.active = false;
+    this._clearTimers();
+    if (this.ws) {
+      try {
+        this.ws.close();
+      } catch (_) {
+        // 忽略關閉例外
+      }
+      this.ws = null;
+    }
+    this._setTransport('disconnected');
+  }
+
+  reconnectNow() {
+    this.stop();
+    this.start();
+  }
+
+  _clearTimers() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  _setTransport(mode) {
+    this.transport = mode;
+    if (this.onConnStatusChange) {
+      this.onConnStatusChange(mode, this.wsUrl);
+    }
+  }
+
+  _connectWs() {
+    if (!this.active) return;
+    try {
+      this.ws = new WebSocket(this.wsUrl);
+    } catch (_) {
+      this._startFallbackPolling();
+      this._scheduleReconnect();
+      return;
+    }
+
+    this.ws.onopen = () => {
+      if (!this.active) return;
+      if (this.pollTimer) {
+        clearInterval(this.pollTimer);
+        this.pollTimer = null;
+      }
+      this._setTransport('ws');
+    };
+
+    this.ws.onmessage = (ev) => {
+      if (!this.active) return;
+      try {
+        const dto = JSON.parse(ev.data);
+        this._handleDto(dto);
+      } catch (_) {
+        // 忽略非 JSON 訊息
+      }
+    };
+
+    this.ws.onerror = () => {
+      // onclose 會接著觸發重連與降級輪詢
+    };
+
+    this.ws.onclose = () => {
+      this.ws = null;
+      if (!this.active) return;
+      this._startFallbackPolling();
+      this._scheduleReconnect();
+    };
+  }
+
+  _scheduleReconnect() {
+    if (!this.active || this.reconnectTimer) return;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this._connectWs();
+    }, 2500);
+  }
+
+  _startFallbackPolling() {
+    if (this.pollTimer || !this.active) return;
+    this._pollOnce();
+    this.pollTimer = setInterval(() => this._pollOnce(), 250);
+  }
+
+  async _pollOnce() {
+    if (!this.active || this.transport === 'ws') return;
+    try {
+      const res = await fetch(this.apiUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP error');
+      const dto = await res.json();
+      if (this.transport !== 'ws') {
+        this._setTransport('polling');
+      }
+      this._handleDto(dto);
+    } catch (_) {
+      if (this.transport !== 'ws') {
+        this._setTransport('disconnected');
+      }
+    }
+  }
+
+  _handleDto(dto) {
+    this.latestDto = dto;
+    const x = Array.isArray(dto.x) ? dto.x : new Array(16).fill(false);
+    const y = Array.isArray(dto.y) ? dto.y : new Array(16).fill(false);
+    const step = dto.sfcStepCode || '';
+
+    // 1. 推料缸目標
+    if (x[IO.X0_A1]) this.livePusher = 1;
+    else if (x[IO.X1_A0]) this.livePusher = 0;
+    else this.livePusher = y[IO.Y0_PUSHER] ? 1 : 0;
+
+    // 2. 升降模組目標
+    if (x[IO.X7_D1]) this.liveLift = 1;
+    else if (x[IO.X6_D0]) this.liveLift = 0;
+    else if (y[IO.Y7_LIFT]) {
+      if (step === '5' || step === '10') this.liveLift = 1;
+      else if (step === '8' || step === '12' || step === '23') this.liveLift = 0;
+    }
+
+    // 3. 迴轉缸目標
+    if (x[IO.X2_B0] || (y[IO.Y3_ROT_P90] && y[IO.Y4_ROT_M90])) this.liveRotary = 0;
+    else if (x[IO.X3_B1] || y[IO.Y3_ROT_P90]) this.liveRotary = 90;
+    else if (x[IO.X4_B2] || y[IO.Y4_ROT_M90]) this.liveRotary = -90;
+
+    // 4. 虛實同動料件生命週期追蹤
+    const y0 = !!y[IO.Y0_PUSHER];
+    const ps1 = !!x[IO.X5_PS1];
+    const y6 = !!y[IO.Y6_VAC_OFF];
+
+    if ((y0 && !this.prevY0) || (step === '2' && this.prevStep !== '2')) {
+      const notch = dto.pickDirectionPlus90 === true ? 'right' : 'left';
+      this.scene.ensureActiveWorkpieceForLive(notch);
+    }
+
+    // 若 PLC 已判別出方向 (k=2 左 / k=1 右 或 pickDirectionPlus90)，同步更新料件凹槽面
+    if (dto.pickDirectionPlus90 === true || (step === '3' && dto.directionPulseK === 1)) {
+      this.scene.ensureActiveWorkpieceForLive('right');
+    } else if (dto.pickDirectionPlus90 === false || (step === '3' && dto.directionPulseK >= 2)) {
+      this.scene.ensureActiveWorkpieceForLive('left');
+    }
+
+    if (ps1 && !this.prevPs1) {
+      this.scene.attachActiveWorkpieceToCup();
+    } else if ((!ps1 && this.prevPs1) || (y6 && this.scene.activeWorkpiece?.state === 'attached')) {
+      this.scene.releaseWorkpieceToChute();
+    }
+
+    this.prevY0 = y0;
+    this.prevPs1 = ps1;
+    this.prevStep = step;
+
+    if (this.onStateUpdate) {
+      this.onStateUpdate(dto);
+    }
+  }
+
+  getSceneVisualState() {
+    const dto = this.latestDto;
+    const x = dto?.x || new Array(16).fill(false);
+    const y = dto?.y || new Array(16).fill(false);
+    return {
+      pusherExt: this.livePusher,
+      liftPos: this.liveLift,
+      rotaryAngleDeg: this.liveRotary,
+      motorSpinning: !!y[IO.Y7_LIFT],
+      vacuumActive: !!x[IO.X5_PS1],
+      lamps: {
+        rl: !!y[IO.Y15_RL],
+        yl: !!y[IO.Y16_YL],
+        gl: !!y[IO.Y17_GL],
+      },
+      sensors: {
+        a1: !!x[IO.X0_A1],
+        a0: !!x[IO.X1_A0],
+        b0: !!x[IO.X2_B0],
+        b1: !!x[IO.X3_B1],
+        b2: !!x[IO.X4_B2],
+        ps1: !!x[IO.X5_PS1],
+        d0: !!x[IO.X6_D0],
+        d1: !!x[IO.X7_D1],
+        s1: !!x[IO.X10_S1],
+      },
+    };
+  }
+}
+
+// ===== 工具函式 =====
+function moveToward(current, target, maxDelta) {
+  if (Math.abs(target - current) <= maxDelta) return target;
+  return current + Math.sign(target - current) * maxDelta;
+}
+
+// ===== 主程式初始化與 UI 綁定 =====
+function bootstrap() {
+  const container = document.getElementById('viewport-container');
+  let scene;
+  try {
+    scene = new Mech03Scene(container);
+  } catch (err) {
+    console.error('初始化 3D 場景失敗：', err);
+    document.getElementById('load-error-banner')?.classList.remove('hidden');
+    return;
+  }
+
+  // 建立 X / Y 燈號 DOM
+  const xGrid = document.getElementById('io-x-grid');
+  const yGrid = document.getElementById('io-y-grid');
+  const xElMap = new Map();
+  const yElMap = new Map();
+
+  for (const item of X_HUD_ITEMS) {
+    const div = document.createElement('div');
+    div.className = `io-item ${item.cls}`;
+    div.innerHTML = `<span class="io-led"></span><span>${item.label}</span>`;
+    xGrid.appendChild(div);
+    xElMap.set(item.idx, div);
+  }
+  for (const item of Y_HUD_ITEMS) {
+    const div = document.createElement('div');
+    div.className = `io-item ${item.cls}`;
+    div.innerHTML = `<span class="io-led"></span><span>${item.label}</span>`;
+    yGrid.appendChild(div);
+    yElMap.set(item.idx, div);
+  }
+
+  // UI 元件參考
+  const elStepCode = document.getElementById('hud-step-code');
+  const elStateName = document.getElementById('hud-state-name');
+  const elOriginTag = document.getElementById('hud-origin-tag');
+  const elModeTag = document.getElementById('hud-mode-tag');
+  const elCycleTag = document.getElementById('hud-cycle-tag');
+  const elStatusMsg = document.getElementById('hud-status-msg');
+  const elPulseK = document.getElementById('hud-pulse-k');
+  const elDirResult = document.getElementById('hud-dir-result');
+  const stepChips = Array.from(document.querySelectorAll('#sfc-strip .step-chip'));
+
+  const elConnPill = document.getElementById('conn-pill');
+  const elConnLabel = document.getElementById('conn-label');
+  const elLiveInfoBox = document.getElementById('live-info-box');
+  const elSimControls = document.getElementById('sim-controls-wrap');
+  const elRightTitle = document.getElementById('right-panel-title');
+  const elFooterStats = document.getElementById('footer-stats');
+
+  const btnContinue = document.getElementById('btn-sim-continue');
+  const btnEms = document.getElementById('btn-sim-ems');
+
+  scene.onDischargeCountChange = (cnt) => {
+    elFooterStats.textContent = `排料區：${cnt} 件 · 凹槽統一朝後排列`;
+  };
+
+  // 初始化模擬器與連線客戶端
+  const sim = new StandaloneSimulator(scene);
+
+  function renderHudFromDto(dto) {
+    if (!dto) return;
+    const step = dto.sfcStepCode || 'INIT';
+    elStepCode.textContent = step;
+    elStateName.textContent = dto.stateName || '—';
+    elStatusMsg.textContent = dto.statusMessage || '';
+
+    elOriginTag.textContent = dto.isAtOrigin ? '機械原點' : '非原點';
+    elOriginTag.className = `tag ${dto.isAtOrigin ? 'tag-ok' : 'tag-warn'}`;
+
+    elModeTag.textContent = dto.workSubMode || '單一循環';
+    elCycleTag.textContent = `${dto.completedCycles ?? 0} / ${dto.targetCycles ?? 1} 件`;
+    elPulseK.textContent = String(dto.directionPulseK ?? 0);
+
+    if (dto.pickDirectionPlus90 === true) {
+      elDirResult.textContent = '凹槽在右 (+90°)';
+    } else if (dto.pickDirectionPlus90 === false) {
+      elDirResult.textContent = '凹槽在左 (-90°)';
+    } else {
+      elDirResult.textContent = '—';
+    }
+
+    for (const chip of stepChips) {
+      chip.classList.toggle('active', chip.dataset.step === step);
+    }
+
+    const x = dto.x || [];
+    const y = dto.y || [];
+    for (const [idx, el] of xElMap.entries()) {
+      el.classList.toggle('on', !!x[idx]);
+    }
+    for (const [idx, el] of yElMap.entries()) {
+      el.classList.toggle('on', !!y[idx]);
+    }
+
+    // 調機繼續按鈕狀態
+    const waitingTuning = appMode === 'sim' && (step === '5#' || step === '10#');
+    btnContinue.disabled = !waitingTuning;
+    btnContinue.classList.toggle('pulse', waitingTuning);
+
+    // 急停鎖定外觀
+    btnEms.classList.toggle('latched', appMode === 'sim' && sim.emsLatched);
+    btnEms.textContent = appMode === 'sim' && sim.emsLatched ? '🔓 解除急停 (EMS)' : '⚠ 緊急停止 (EMS)';
+
+    // Live 資訊欄更新
+    if (appMode === 'live') {
+      document.getElementById('live-plc-conn').textContent = dto.connected
+        ? `已連線 (${dto.connectionInfo || 'FX3U'})`
+        : 'PLC 未連線';
+      document.getElementById('live-auto-ctrl').textContent = dto.autoControlEnabled ? '啟用中' : '關閉';
+      document.getElementById('live-timestamp').textContent = dto.timestamp
+        ? new Date(dto.timestamp).toLocaleTimeString('zh-TW', { hour12: false })
+        : '—';
+    }
+  }
+
+  function renderMagQueueUi() {
+    const queueEl = document.getElementById('sim-mag-queue');
+    const countEl = document.getElementById('sim-mag-count');
+    countEl.textContent = `${sim.magQueue.length} / 4`;
+    queueEl.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const slot = document.createElement('div');
+      const item = sim.magQueue[i];
+      if (item) {
+        const matCls = item.material === 'plastic' ? 'mat-plastic' : 'mat-metal';
+        const matLabel = item.material === 'plastic' ? '黃' : '銀';
+        slot.className = `mag-slot ${item.notchSide === 'left' ? 'filled-left' : 'filled-right'} ${matCls}`;
+        slot.textContent = `#${i + 1} ${item.notchSide === 'left' ? '左' : '右'}·${matLabel}`;
+      } else {
+        slot.className = 'mag-slot';
+        slot.textContent = `#${i + 1} 空`;
+      }
+      queueEl.appendChild(slot);
+    }
+  }
+
+  const liveClient = new LiveSyncClient(
+    scene,
+    (dto) => {
+      if (appMode === 'live') {
+        renderHudFromDto(dto);
+      }
+    },
+    (transport, wsUrl) => {
+      document.getElementById('live-endpoint').textContent = wsUrl;
+      const transportTextMap = {
+        ws: 'WebSocket 即時推播',
+        polling: 'HTTP 輪詢 (降級模式)',
+        disconnected: '未連線（自動重試中…）',
+      };
+      document.getElementById('live-transport').textContent = transportTextMap[transport] || transport;
+
+      elConnPill.className = `conn-pill ${transport === 'ws' ? 'connected' : transport === 'polling' ? 'polling' : 'disconnected'}`;
+      elConnLabel.textContent =
+        transport === 'ws' ? 'WS 已連線' : transport === 'polling' ? 'HTTP 輪詢' : '未連線';
+    }
+  );
+
+  // ===== 雙模式切換 =====
+  let appMode = window.location.protocol.startsWith('http') ? 'live' : 'sim';
+
+  function setAppMode(mode) {
+    appMode = mode;
+    document.getElementById('btn-mode-live').classList.toggle('active', mode === 'live');
+    document.getElementById('btn-mode-sim').classList.toggle('active', mode === 'sim');
+
+    if (mode === 'live') {
+      elLiveInfoBox.classList.remove('hidden');
+      elSimControls.classList.add('hidden');
+      elRightTitle.textContent = '虛實同動連線狀態';
+      elConnPill.classList.remove('hidden');
+      liveClient.start();
+    } else {
+      elLiveInfoBox.classList.add('hidden');
+      elSimControls.classList.remove('hidden');
+      elRightTitle.textContent = '單純模擬控制台';
+      liveClient.stop();
+      elConnPill.className = 'conn-pill connected';
+      elConnLabel.textContent = '本機模擬中';
+      renderMagQueueUi();
+      renderHudFromDto(sim.getDto());
+    }
+  }
+
+  // ===== 事件綁定 =====
+  document.getElementById('btn-mode-live').addEventListener('click', () => setAppMode('live'));
+  document.getElementById('btn-mode-sim').addEventListener('click', () => setAppMode('sim'));
+  document.getElementById('btn-switch-to-sim').addEventListener('click', () => setAppMode('sim'));
+  document.getElementById('btn-reconnect').addEventListener('click', () => {
+    if (appMode === 'live') liveClient.reconnectNow();
+  });
+
+  // 視角切換
+  const camBtns = Array.from(document.querySelectorAll('.cam-btn'));
+  for (const btn of camBtns) {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.cam;
+      scene.setCameraPreset(preset);
+      camBtns.forEach((b) => b.classList.toggle('active', b === btn && preset !== 'reset'));
+      if (preset === 'reset') {
+        document.querySelector('.cam-btn[data-cam="main"]')?.classList.add('active');
+      }
+    });
+  }
+
+  // 左右面板收合
+  const setupCollapse = (btnId, panelId) => {
+    const btn = document.getElementById(btnId);
+    const panel = document.getElementById(panelId);
+    btn.addEventListener('click', () => {
+      const collapsed = panel.classList.toggle('collapsed');
+      btn.textContent = collapsed ? '+' : '−';
+    });
+  };
+  setupCollapse('btn-toggle-left', 'panel-left');
+  setupCollapse('btn-toggle-right', 'panel-right');
+
+  // 料件材質選擇（銀色金屬 / 黃色塑膠 / 混合隨機）
+  const matBtns = Array.from(document.querySelectorAll('.mat-btn'));
+  for (const btn of matBtns) {
+    btn.addEventListener('click', () => {
+      sim.materialMode = btn.dataset.mat || 'mixed';
+      matBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  }
+
+  // 倉匣與排料操作
+  document.getElementById('btn-add-left').addEventListener('click', () => {
+    sim.addWorkpiece('left');
+    renderMagQueueUi();
+  });
+  document.getElementById('btn-add-right').addEventListener('click', () => {
+    sim.addWorkpiece('right');
+    renderMagQueueUi();
+  });
+  document.getElementById('btn-fill-random').addEventListener('click', () => {
+    sim.fillRandomMagazine(false);
+    renderMagQueueUi();
+  });
+  document.getElementById('btn-clear-chute').addEventListener('click', () => scene.clearDischargedWorkpieces());
+  document.getElementById('btn-live-clear-chute').addEventListener('click', () => scene.clearDischargedWorkpieces());
+
+  // SFC 自動控制
+  document.getElementById('btn-sim-home').addEventListener('click', () => sim.startHoming());
+  document.getElementById('btn-sim-single').addEventListener('click', () => {
+    sim.startCycle('single');
+    renderMagQueueUi();
+  });
+  document.getElementById('btn-sim-cont').addEventListener('click', () => {
+    sim.startCycle('continuous');
+    renderMagQueueUi();
+  });
+  document.getElementById('btn-sim-tuning').addEventListener('click', () => {
+    sim.startCycle('tuning');
+    renderMagQueueUi();
+  });
+  btnContinue.addEventListener('click', () => sim.continueTuning());
+  btnEms.addEventListener('click', () => sim.toggleEms());
+
+  // 模擬速度滑桿
+  const speedInput = document.getElementById('sim-speed');
+  const speedVal = document.getElementById('sim-speed-val');
+  speedInput.addEventListener('input', () => {
+    sim.speed = parseFloat(speedInput.value) || 1.0;
+    speedVal.textContent = `${sim.speed.toFixed(2).replace(/\.00$/, '.0')}x`;
+  });
+
+  // 手動單動按鈕
+  document.getElementById('btn-jog-push-ext').addEventListener('click', () => {
+    sim.jogPusher(true);
+    renderMagQueueUi();
+  });
+  document.getElementById('btn-jog-push-ret').addEventListener('click', () => sim.jogPusher(false));
+  document.getElementById('btn-jog-rot-m90').addEventListener('click', () => sim.jogRotary(-90));
+  document.getElementById('btn-jog-rot-0').addEventListener('click', () => sim.jogRotary(0));
+  document.getElementById('btn-jog-rot-p90').addEventListener('click', () => sim.jogRotary(90));
+  document.getElementById('btn-jog-lift-up').addEventListener('click', () => sim.jogLift(false));
+  document.getElementById('btn-jog-lift-down').addEventListener('click', () => sim.jogLift(true));
+  document.getElementById('btn-jog-vac-on').addEventListener('click', () => sim.jogVacuum(true));
+  document.getElementById('btn-jog-vac-off').addEventListener('click', () => sim.jogVacuum(false));
+
+  // 啟動初始模式
+  setAppMode(appMode);
+  renderMagQueueUi();
+
+  // ===== 主動畫迴圈 =====
+  let lastTime = performance.now();
+  let hudAccum = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    if (appMode === 'sim') {
+      sim.tick(dt);
+      scene.updateAndRender(sim.getSceneVisualState());
+      hudAccum += dt;
+      if (hudAccum >= 0.06) {
+        hudAccum = 0;
+        renderHudFromDto(sim.getDto());
+        renderMagQueueUi();
+      }
+    } else {
+      scene.updateAndRender(liveClient.getSceneVisualState());
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+bootstrap();

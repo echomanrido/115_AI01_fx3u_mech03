@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>機電整合丙級第三題 — 3D 數位孿生 (FX3U)</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 全螢幕 3D 畫布容器 -->
+  <div id="viewport-container"></div>
+
+  <!-- 頂部工具列 -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-badge">FX3U</span>
+      <div class="brand-text">
+        <h1>機電整合丙級第三題 · 3D 數位孿生</h1>
+        <p class="brand-sub">方形料件方向判別與排列機構</p>
+      </div>
+    </div>
+
+    <!-- 雙模式切換 -->
+    <div class="mode-switch" role="group" aria-label="運作模式切換">
+      <button id="btn-mode-live" class="mode-btn" type="button" data-mode="live">
+        <span class="dot"></span>虛實同動 (Live)
+      </button>
+      <button id="btn-mode-sim" class="mode-btn active" type="button" data-mode="sim">
+        <span class="dot"></span>單純模擬 (Sim)
+      </button>
+    </div>
+
+    <!-- 連線狀態膠囊 -->
+    <div id="conn-pill" class="conn-pill disconnected" title="WebSocket / HTTP API 連線狀態">
+      <span class="conn-dot"></span>
+      <span id="conn-label">未連線</span>
+      <button id="btn-reconnect" class="icon-mini-btn" type="button" title="重新連線">↻</button>
+    </div>
+
+    <!-- 視角切換按鈕組 -->
+    <div class="camera-bar" role="group" aria-label="攝影機視角">
+      <button class="cam-btn active" type="button" data-cam="main">主視角</button>
+      <button class="cam-btn" type="button" data-cam="top">俯視</button>
+      <button class="cam-btn" type="button" data-cam="sensor">感測器特寫</button>
+      <button class="cam-btn" type="button" data-cam="chute">排料區</button>
+      <button class="cam-btn" type="button" data-cam="reset" title="重置視角">重置</button>
+    </div>
+  </header>
+
+  <!-- 左側 HUD：SFC 步序與 X/Y 燈號監控 -->
+  <aside id="panel-left" class="side-panel panel-left">
+    <div class="panel-header">
+      <h2>SFC 狀態與 I/O 監控</h2>
+      <button id="btn-toggle-left" class="collapse-btn" type="button" title="收合/展開面板">−</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- SFC 當前步序卡片 -->
+      <section class="card sfc-card">
+        <div class="sfc-top-row">
+          <div class="sfc-badge-wrap">
+            <span class="sfc-badge-label">STEP</span>
+            <span id="hud-step-code" class="sfc-badge">INIT</span>
+          </div>
+          <div class="sfc-meta">
+            <div id="hud-state-name" class="sfc-state-name">未復歸（請先復歸）</div>
+            <div class="sfc-tags">
+              <span id="hud-origin-tag" class="tag tag-warn">非原點</span>
+              <span id="hud-mode-tag" class="tag tag-info">單一循環</span>
+              <span id="hud-cycle-tag" class="tag">0 / 1 件</span>
+            </div>
+          </div>
+        </div>
+        <p id="hud-status-msg" class="sfc-status-msg">系統已就緒，請先執行復歸 (23→25→1)。</p>
+        <div class="sfc-dir-row">
+          <span>感測計數 k = <strong id="hud-pulse-k">0</strong></span>
+          <span>判別方向：<strong id="hud-dir-result">—</strong></span>
+        </div>
+      </section>
+
+      <!-- 精簡 SFC 步序進度條 -->
+      <section class="card">
+        <div class="section-title">SFC 流程步序</div>
+        <div id="sfc-strip" class="sfc-strip">
+          <span class="step-chip" data-step="22">22 急停</span>
+          <span class="step-chip" data-step="23">23</span>
+          <span class="step-chip" data-step="24">24</span>
+          <span class="step-chip" data-step="25">25</span>
+          <span class="step-chip" data-step="1">1 待機</span>
+          <span class="step-chip" data-step="2">2 推料</span>
+          <span class="step-chip" data-step="3">3 判別</span>
+          <span class="step-chip" data-step="4">4 -90°</span>
+          <span class="step-chip" data-step="4'">4' +90°</span>
+          <span class="step-chip" data-step="5">5 降</span>
+          <span class="step-chip" data-step="5#">5#</span>
+          <span class="step-chip" data-step="6">6 吸</span>
+          <span class="step-chip" data-step="7">7 退</span>
+          <span class="step-chip" data-step="8">8 升</span>
+          <span class="step-chip" data-step="9">9 歸0°</span>
+          <span class="step-chip" data-step="10">10 降</span>
+          <span class="step-chip" data-step="10#">10#</span>
+          <span class="step-chip" data-step="11">11 放</span>
+          <span class="step-chip" data-step="12">12 升</span>
+          <span class="step-chip" data-step="13">13 結算</span>
+        </div>
+      </section>
+
+      <!-- 輸入 X 燈號 -->
+      <section class="card">
+        <div class="section-title">輸入監控 X (感測器 / 面板)</div>
+        <div id="io-x-grid" class="io-grid"></div>
+      </section>
+
+      <!-- 輸出 Y 燈號 -->
+      <section class="card">
+        <div class="section-title">輸出監控 Y (致動器 / 燈塔)</div>
+        <div id="io-y-grid" class="io-grid"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- 右側操作面板：單純模擬控制 / 虛實同動資訊 -->
+  <aside id="panel-right" class="side-panel panel-right">
+    <div class="panel-header">
+      <h2 id="right-panel-title">單純模擬控制台</h2>
+      <button id="btn-toggle-right" class="collapse-btn" type="button" title="收合/展開面板">−</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- 虛實同動模式說明（僅 Live 模式顯示） -->
+      <section id="live-info-box" class="card live-info-box hidden">
+        <div class="section-title">虛實同動連線資訊</div>
+        <div class="info-kv"><span>來源位址</span><strong id="live-endpoint">ws://localhost:5088/ws</strong></div>
+        <div class="info-kv"><span>傳輸方式</span><strong id="live-transport">等待連線…</strong></div>
+        <div class="info-kv"><span>PLC 狀態</span><strong id="live-plc-conn">未連線</strong></div>
+        <div class="info-kv"><span>自動控制</span><strong id="live-auto-ctrl">關閉</strong></div>
+        <div class="info-kv"><span>最後更新</span><strong id="live-timestamp">—</strong></div>
+        <p class="hint-text">
+          虛實同動模式下，3D 機台完全由 C# 主程式廣播之 X/Y 與 SFC 狀態即時驅動。若未啟動 C# 端，可切換至「單純模擬」獨立操作。
+        </p>
+        <div class="btn-row">
+          <button id="btn-live-clear-chute" class="ctrl-btn secondary" type="button">清空 3D 排料區</button>
+          <button id="btn-switch-to-sim" class="ctrl-btn primary" type="button">切至單純模擬</button>
+        </div>
+      </section>
+
+      <!-- 單純模擬控制區（僅 Sim 模式顯示） -->
+      <div id="sim-controls-wrap">
+        <!-- 1. 倉匣入料控制 -->
+        <section class="card">
+          <div class="section-title-row">
+            <span class="section-title">倉匣入料 (最多 4 件)</span>
+            <span id="sim-mag-count" class="badge-count">4 / 4</span>
+          </div>
+          <div id="sim-mag-queue" class="mag-queue"></div>
+          <!-- 料件材質選擇：銀色金屬 / 黃色塑膠 / 混合隨機 -->
+          <div class="mat-switch" role="group" aria-label="料件材質選擇">
+            <button id="btn-mat-metal" class="mat-btn" type="button" data-mat="metal">銀色金屬</button>
+            <button id="btn-mat-plastic" class="mat-btn" type="button" data-mat="plastic">黃色塑膠</button>
+            <button id="btn-mat-mixed" class="mat-btn active" type="button" data-mat="mixed">混合隨機</button>
+          </div>
+          <div class="btn-grid-2">
+            <button id="btn-add-left" class="ctrl-btn secondary" type="button">+ 凹槽在左</button>
+            <button id="btn-add-right" class="ctrl-btn secondary" type="button">+ 凹槽在右</button>
+            <button id="btn-fill-random" class="ctrl-btn accent" type="button">隨機補滿 4 件</button>
+            <button id="btn-clear-chute" class="ctrl-btn secondary" type="button">清空排料區</button>
+          </div>
+        </section>
+
+        <!-- 2. 自動流程控制 -->
+        <section class="card">
+          <div class="section-title">SFC 自動控制</div>
+          <div class="btn-grid-2">
+            <button id="btn-sim-home" class="ctrl-btn warn" type="button">復歸 (23→25→1)</button>
+            <button id="btn-sim-single" class="ctrl-btn primary" type="button">單一循環</button>
+            <button id="btn-sim-cont" class="ctrl-btn primary" type="button">連續循環 (4 件)</button>
+            <button id="btn-sim-tuning" class="ctrl-btn accent" type="button">調機步進 (#1/#2)</button>
+          </div>
+          <div class="btn-row mt-8">
+            <button id="btn-sim-continue" class="ctrl-btn success" type="button" disabled>▶ 調機繼續 (ST)</button>
+            <button id="btn-sim-ems" class="ctrl-btn danger" type="button">⚠ 緊急停止 (EMS)</button>
+          </div>
+          <div class="speed-row">
+            <label for="sim-speed">模擬速度</label>
+            <input id="sim-speed" type="range" min="0.5" max="2.5" step="0.25" value="1.0" />
+            <span id="sim-speed-val">1.0x</span>
+          </div>
+        </section>
+
+        <!-- 3. 手動單動測試 -->
+        <section class="card">
+          <div class="section-title">手動單動測試 (Jog)</div>
+          <div class="jog-group">
+            <span class="jog-label">推料缸 A (Y0)</span>
+            <div class="jog-btns">
+              <button id="btn-jog-push-ext" class="ctrl-btn mini" type="button">伸出</button>
+              <button id="btn-jog-push-ret" class="ctrl-btn mini" type="button">縮回</button>
+            </div>
+          </div>
+          <div class="jog-group">
+            <span class="jog-label">迴轉缸 B (Y3/Y4)</span>
+            <div class="jog-btns">
+              <button id="btn-jog-rot-m90" class="ctrl-btn mini" type="button">-90°</button>
+              <button id="btn-jog-rot-0" class="ctrl-btn mini" type="button">0°</button>
+              <button id="btn-jog-rot-p90" class="ctrl-btn mini" type="button">+90°</button>
+            </div>
+          </div>
+          <div class="jog-group">
+            <span class="jog-label">升降模組 D (Y7)</span>
+            <div class="jog-btns">
+              <button id="btn-jog-lift-up" class="ctrl-btn mini" type="button">上升 d0</button>
+              <button id="btn-jog-lift-down" class="ctrl-btn mini" type="button">下降 d1</button>
+            </div>
+          </div>
+          <div class="jog-group">
+            <span class="jog-label">真空吸盤 C (Y5/Y6)</span>
+            <div class="jog-btns">
+              <button id="btn-jog-vac-on" class="ctrl-btn mini" type="button">吸取 C+</button>
+              <button id="btn-jog-vac-off" class="ctrl-btn mini" type="button">放氣 C-</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 底部操作提示列 -->
+  <footer class="bottom-bar">
+    <span>🖱️ 左鍵旋轉 · 右鍵平移 · 滾輪縮放</span>
+    <span class="divider">|</span>
+    <span id="footer-stats">排料區：0 件 · 凹槽統一朝後排列</span>
+  </footer>
+
+  <!-- CDN 載入失敗提示（預設隱藏） -->
+  <div id="load-error-banner" class="error-banner hidden">
+    <strong>無法載入 Three.js 模組</strong>：請確認網路連線可存取 jsDelivr CDN，或透過本機伺服器開啟此網頁。
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

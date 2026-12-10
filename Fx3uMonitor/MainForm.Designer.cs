@@ -23,6 +23,7 @@ partial class MainForm
     private Label lblPollInterval = null!;
     private NumericUpDown nudPollInterval = null!;
     private Button btnReadOnce = null!;
+    private Button btnOpenDigitalTwin = null!;
     private Button btnOpenWorkflowWindow = null!;
     private Label lblConnectionStatus = null!;
 
@@ -91,6 +92,7 @@ partial class MainForm
         if (disposing)
         {
             components?.Dispose();
+            _digitalTwinServer?.Dispose();
             _plcClient?.Dispose();
         }
         base.Dispose(disposing);
@@ -249,10 +251,25 @@ partial class MainForm
             Text = "單次讀取 X/Y",
             Size = new Size(106, 26),
             Enabled = false,
-            Margin = new Padding(0, 0, 14, 0),
+            Margin = new Padding(0, 0, 10, 0),
             FlatStyle = FlatStyle.System
         };
         btnReadOnce.Click += BtnReadOnce_Click;
+
+        btnOpenDigitalTwin = new Button
+        {
+            Text = "3D 數位孿生",
+            Size = new Size(112, 26),
+            Margin = new Padding(0, 0, 14, 0),
+            BackColor = Color.FromArgb(14, 116, 144),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOpenDigitalTwin.FlatAppearance.BorderSize = 0;
+        btnOpenDigitalTwin.Click += BtnOpenDigitalTwin_Click;
+        toolTip.SetToolTip(btnOpenDigitalTwin, "啟動本機 3D 數位孿生伺服器並以瀏覽器開啟 http://localhost:5088/");
 
         lblConnectionStatus = new Label
         {
@@ -263,7 +280,7 @@ partial class MainForm
             Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
         };
 
-        row2Flow.Controls.AddRange([chkAutoPoll, lblPollInterval, nudPollInterval, btnReadOnce, lblConnectionStatus]);
+        row2Flow.Controls.AddRange([chkAutoPoll, lblPollInterval, nudPollInterval, btnReadOnce, btnOpenDigitalTwin, lblConnectionStatus]);
 
         btnOpenWorkflowWindow = new Button
         {

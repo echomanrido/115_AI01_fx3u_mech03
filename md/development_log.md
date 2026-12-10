@@ -76,3 +76,28 @@
   - 以 2×2 四區塊同時條列 **復歸模式 (H0~H6)**、**單一循環 (S0~S8)**、**連續循環 (C0~C8)**、**指定功能/調機模式 (T0~T8)** 全部步驟。
   - 頂部即時橫幅與對應區塊即時以 `▶`（執行中藍底）、`⏸`（調機 `#` 暫停橘底）、`✓`（已完成綠字）、`⚠`（急停紅底）明確指出目前所在步驟。
 - 驗證：`dotnet build Fx3uMonitor.slnx` 0 警告、0 錯誤；`dotnet test Fx3uMonitor.slnx` 46/46 全數通過。
+
+---
+
+## 5. Step 3：3D 數位孿生系統（C# 本機伺服器 + Three.js 前端）（2026-12-10）
+
+### 系統設計與分工實作
+- **C# 本機伺服器與 WinForms 整合**：
+  - 新增 `Fx3uMonitor/DigitalTwin/DigitalTwinStateDto.cs`：定義前後端共用之 15 欄位 camelCase JSON DTO（確保 `x`/`y` 固定 16 點，`pickDirectionPlus90` 保留 `null` 輸出）。
+  - 新增 `Fx3uMonitor/DigitalTwin/DigitalTwinServer.cs`：採用 .NET 內建 `HttpListener` + `WebSockets`（零額外 NuGet），預設監聽 `http://localhost:5088/`，提供 Web3D 靜態檔案（含目錄穿越防護與正確 Content-Type）、`GET /api/state`（含 CORS 標頭）與 `GET /ws`（連線立即推送初始狀態、`BroadcastState` 廣播並自動清理斷線客戶端）。
+  - 更新 `Fx3uMonitor/Fx3uMonitor.csproj`：設定 `Web3D\**` `CopyToOutputDirectory=PreserveNewest`。
+  - 更新 `Fx3uMonitor/MainForm.Designer.cs` 與 `MainForm.cs`：頂部控制列新增「3D 數位孿生」按鈕（點擊啟動伺服器並開啟瀏覽器，含埠號衝突容錯提示）；於輪詢、斷線、手動切換 Y、自動控制與推料測試時即時廣播狀態；關閉視窗安全停止並 Dispose 伺服器。
+- **Three.js 3D 數位孿生前端 (`Fx3uMonitor/Web3D/`)**：
+  - 新增 `index.html`、`style.css`、`mech03_scene.js`、`app.js`，載入 Three.js `0.170.0` (ES Module + OrbitControls)。
+  - 完整建構鋁擠型機台、4 件堆疊倉匣與凹槽特徵料件、推料氣壓缸 A、方向感測器 `s1` 雷射光束特效、垂直升降模組 D、迴轉缸 B (`-90°/0°/+90°`)、真空吸盤 C（附著搬運與出料斜坡統一凹槽朝後排列）與三色警示燈塔 (`RL/YL/GL`)。
+  - 支援 **虛實同動 (Live Sync)**（WebSocket 自動重連 + `/api/state` 降級輪詢）與 **單純模擬 (Standalone Simulation)**（獨立 SFC 引擎：復歸 23→25→1、單一/連續 4 件/調機 `#1/#2` 步進/急停 EMS 與手動單動 Jog）。
+- **驗證與文件**：
+  - 新增 `Fx3uMonitor.Tests/DigitalTwinServerTests.cs`（5 項單元測試：建構子驗證、啟動停止冪等性、`/api/state` 15 欄位 camelCase Schema 與 CORS、靜態資源 Content-Type 與 404、多客戶端 WebSocket 初始推送／廣播／斷線清理，皆使用動態空閒埠避免與 5088 衝突）。
+  - 新增說明文件 [step3_3d_twin.md](step3_3d_twin.md)。
+
+### 驗證結果
+- 前後端協定核對：C# `DigitalTwinStateDto` 與前端 `app.js` 之 15 個 camelCase 欄位、`x`/`y` 16 點索引、以及 `/`, `/api/state`, `/ws` 路由 100% 一致；靜態資源參照完整無缺。
+- JavaScript 語法檢查：`node --check Fx3uMonitor/Web3D/mech03_scene.js` 與 `app.js` 皆通過（0 錯誤）。
+- 建置與單元測試（註：`bin\Debug\net10.0-windows\Fx3uMonitor.exe` 由執行中程式鎖定，改以 Release 組態完整驗證）：
+  - `dotnet build Fx3uMonitor.slnx -c Release`：**0 個警告、0 個錯誤**（`Web3D/` 已正確複製至輸出目錄）。
+  - `dotnet test Fx3uMonitor.slnx -c Release --no-build`：**通過 51 / 失敗 0 / 總計 51（耗時 577 ms）**。
