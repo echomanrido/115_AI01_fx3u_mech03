@@ -1,5 +1,6 @@
 #nullable enable
 
+using Fx3uMonitor.Automation;
 using Fx3uMonitor.Controls;
 
 namespace Fx3uMonitor;
@@ -7,7 +8,9 @@ namespace Fx3uMonitor;
 partial class MainForm
 {
     private System.ComponentModel.IContainer? components;
+    private ToolTip toolTip = null!;
 
+    // ===== 頂部共用連線列 =====
     private Panel pnlTopBar = null!;
     private RadioButton rdoSerialMode = null!;
     private RadioButton rdoSimulatorMode = null!;
@@ -20,17 +23,59 @@ partial class MainForm
     private Label lblPollInterval = null!;
     private NumericUpDown nudPollInterval = null!;
     private Button btnReadOnce = null!;
+    private Button btnOpenWorkflowWindow = null!;
     private Label lblConnectionStatus = null!;
 
+    // ===== 主分頁容器 =====
+    private TabControl tabMain = null!;
+    private TabPage tabManual = null!;
+    private TabPage tabAuto = null!;
+
+    // ===== 頁籤 1：手動 I/O 監控 (Step 1) =====
     private GroupBox grpInputs = null!;
     private TableLayoutPanel tblInputs = null!;
     private Label lblSimulatorHint = null!;
-
     private GroupBox grpOutputs = null!;
     private TableLayoutPanel tblOutputs = null!;
 
+    // ===== 頁籤 2：機丙第三題自動控制 (Step 2) =====
+    private GroupBox grpAutoControl = null!;
+    private Button btnToggleAuto = null!;
+    private RadioButton rdoHardwarePanel = null!;
+    private RadioButton rdoSoftwarePanel = null!;
+    private Label lblAutoHint = null!;
+
+    private GroupBox grpSoftPanel = null!;
+    private GroupBox grpCos1 = null!;
+    private RadioButton rdoCos1Homing = null!;
+    private RadioButton rdoCos1Work = null!;
+    private GroupBox grpCos2 = null!;
+    private RadioButton rdoCos2Single = null!;
+    private RadioButton rdoCos2Continuous = null!;
+    private RadioButton rdoCos2Tuning = null!;
+    private Button btnSoftStartReset = null!;
+    private CheckBox chkSoftEms = null!;
+    private IndicatorLamp lampPanelRL = null!;
+    private IndicatorLamp lampPanelYL = null!;
+    private IndicatorLamp lampPanelGL = null!;
+
+    private GroupBox grpAutoStatus = null!;
+    private Label lblCurrentStateTitle = null!;
+    private Label lblCurrentStateValue = null!;
+    private Label lblStatusDetail = null!;
+    private Label lblOriginBadge = null!;
+    private Label lblCycleCounter = null!;
+    private Label lblDirectionInfo = null!;
+    private ListBox lstWorkflowSteps = null!;
+
+    private GroupBox grpAutoSensors = null!;
+    private TableLayoutPanel tblAutoSensors = null!;
+    private readonly IndicatorLamp[] _autoSensorLamps = new IndicatorLamp[9]; // X0~X7 + X10
+
+    // ===== 底部共用通訊紀錄區 =====
     private GroupBox grpLog = null!;
     private CheckBox chkVerboseLog = null!;
+    private Button btnCopyMainLog = null!;
     private Button btnClearLog = null!;
     private TextBox txtLog = null!;
 
@@ -54,41 +99,63 @@ partial class MainForm
     {
         components = new System.ComponentModel.Container();
         pollTimer = new System.Windows.Forms.Timer(components);
+        toolTip = new ToolTip(components);
 
         SuspendLayout();
 
-        Text = "三菱 PLC FX3U 機台監控系統 (X0~X17 / Y0~Y17)";
-        ClientSize = new Size(1040, 780);
-        MinimumSize = new Size(980, 740);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Text = "三菱 PLC FX3U 機台監控與機丙第三題自動控制系統";
+        ClientSize = new Size(1120, 820);
+        MinimumSize = new Size(960, 720);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(241, 245, 249);
-        Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Regular);
+        Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular);
 
-        // ===== 頂部連線與輪詢控制列 =====
+        // ===== 1. 頂部共用連線列 (Dock = Top) =====
         pnlTopBar = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 96,
+            Height = 92,
             BackColor = Color.White,
-            Padding = new Padding(14, 10, 14, 10)
+            Padding = new Padding(12, 8, 12, 8)
+        };
+
+        var topGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 2
+        };
+        topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148F));
+        topGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        topGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+
+        var row1Flow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0),
+            Padding = new Padding(0, 4, 0, 0)
         };
 
         rdoSerialMode = new RadioButton
         {
             Text = "實體 PLC (Serial Port)",
-            Location = new Point(16, 14),
             AutoSize = true,
             Checked = true,
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+            Margin = new Padding(0, 3, 12, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
         };
         rdoSerialMode.CheckedChanged += ConnectionMode_CheckedChanged;
 
         rdoSimulatorMode = new RadioButton
         {
             Text = "模擬器模式 (無硬體測試)",
-            Location = new Point(200, 14),
             AutoSize = true,
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Margin = new Padding(0, 3, 18, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
             ForeColor = Color.FromArgb(37, 99, 235)
         };
         rdoSimulatorMode.CheckedChanged += ConnectionMode_CheckedChanged;
@@ -96,22 +163,22 @@ partial class MainForm
         lblPort = new Label
         {
             Text = "COM Port:",
-            Location = new Point(415, 16),
-            AutoSize = true
+            AutoSize = true,
+            Margin = new Padding(0, 5, 4, 0)
         };
 
         cboPorts = new ComboBox
         {
-            Location = new Point(492, 12),
-            Width = 105,
-            DropDownStyle = ComboBoxStyle.DropDownList
+            Width = 96,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(0, 1, 6, 0)
         };
 
         btnRefreshPorts = new Button
         {
             Text = "重新整理",
-            Location = new Point(604, 11),
-            Size = new Size(82, 28),
+            Size = new Size(78, 26),
+            Margin = new Padding(0, 0, 14, 0),
             FlatStyle = FlatStyle.System
         };
         btnRefreshPorts.Click += BtnRefreshPorts_Click;
@@ -119,58 +186,69 @@ partial class MainForm
         lblSerialParams = new Label
         {
             Text = "固定參數: 9600, 7, Even, 1",
-            Location = new Point(698, 16),
             AutoSize = true,
+            Margin = new Padding(0, 5, 0, 0),
             ForeColor = Color.FromArgb(71, 85, 105)
         };
+
+        row1Flow.Controls.AddRange([rdoSerialMode, rdoSimulatorMode, lblPort, cboPorts, btnRefreshPorts, lblSerialParams]);
 
         btnConnect = new Button
         {
             Text = "連線",
-            Location = new Point(892, 10),
-            Size = new Size(124, 34),
+            Dock = DockStyle.Fill,
+            Margin = new Padding(6, 2, 0, 4),
             BackColor = Color.FromArgb(37, 99, 235),
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Font = new Font("Microsoft JhengHei UI", 10F, FontStyle.Bold),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
             Cursor = Cursors.Hand
         };
         btnConnect.FlatAppearance.BorderSize = 0;
         btnConnect.Click += BtnConnect_Click;
 
+        var row2Flow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0),
+            Padding = new Padding(0, 4, 0, 0)
+        };
+
         chkAutoPoll = new CheckBox
         {
             Text = "自動定時輪詢",
-            Location = new Point(16, 56),
             AutoSize = true,
-            Checked = true
+            Checked = true,
+            Margin = new Padding(0, 3, 12, 0)
         };
         chkAutoPoll.CheckedChanged += ChkAutoPoll_CheckedChanged;
 
         lblPollInterval = new Label
         {
-            Text = "輪詢間隔 (ms):",
-            Location = new Point(142, 58),
-            AutoSize = true
+            Text = "間隔(ms):",
+            AutoSize = true,
+            Margin = new Padding(0, 5, 4, 0)
         };
 
         nudPollInterval = new NumericUpDown
         {
-            Location = new Point(246, 54),
-            Width = 76,
-            Minimum = 100,
+            Width = 68,
+            Minimum = 20,
             Maximum = 2000,
-            Increment = 50,
-            Value = 200
+            Increment = 10,
+            Value = 50,
+            Margin = new Padding(0, 1, 10, 0)
         };
         nudPollInterval.ValueChanged += NudPollInterval_ValueChanged;
 
         btnReadOnce = new Button
         {
             Text = "單次讀取 X/Y",
-            Location = new Point(336, 52),
-            Size = new Size(116, 28),
+            Size = new Size(106, 26),
             Enabled = false,
+            Margin = new Padding(0, 0, 14, 0),
             FlatStyle = FlatStyle.System
         };
         btnReadOnce.Click += BtnReadOnce_Click;
@@ -178,36 +256,176 @@ partial class MainForm
         lblConnectionStatus = new Label
         {
             Text = "狀態：尚未連線",
-            Location = new Point(472, 57),
-            Size = new Size(540, 24),
+            AutoSize = true,
+            Margin = new Padding(0, 5, 0, 0),
             ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        row2Flow.Controls.AddRange([chkAutoPoll, lblPollInterval, nudPollInterval, btnReadOnce, lblConnectionStatus]);
+
+        btnOpenWorkflowWindow = new Button
+        {
+            Text = "動作流程視窗",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(6, 4, 0, 2),
+            BackColor = Color.FromArgb(15, 23, 42),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOpenWorkflowWindow.FlatAppearance.BorderSize = 0;
+        btnOpenWorkflowWindow.Click += BtnOpenWorkflowWindow_Click;
+
+        topGrid.Controls.Add(row1Flow, 0, 0);
+        topGrid.Controls.Add(btnConnect, 1, 0);
+        topGrid.Controls.Add(row2Flow, 0, 1);
+        topGrid.Controls.Add(btnOpenWorkflowWindow, 1, 1);
+
+        pnlTopBar.Controls.Add(topGrid);
+
+        // ===== 2. 底部共用通訊紀錄區 (Dock = Bottom) =====
+        grpLog = new GroupBox
+        {
+            Text = "通訊與控制紀錄 (TX / RX Hex 封包與狀態切換)",
+            Dock = DockStyle.Bottom,
+            Height = 138,
+            Padding = new Padding(10, 6, 10, 8),
+            BackColor = Color.White,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        var logHeaderPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 28
+        };
+
+        chkVerboseLog = new CheckBox
+        {
+            Text = "顯示輪詢詳細封包",
+            AutoSize = true,
+            Location = new Point(2, 4),
+            Checked = false,
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+        };
+
+        btnCopyMainLog = new Button
+        {
+            Text = "複製紀錄",
+            Dock = DockStyle.Right,
+            Width = 82,
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+        };
+        btnCopyMainLog.Click += (_, _) =>
+        {
+            if (!string.IsNullOrEmpty(txtLog.Text))
+            {
+                Clipboard.SetText(txtLog.Text);
+            }
+        };
+
+        btnClearLog = new Button
+        {
+            Text = "清除紀錄",
+            Dock = DockStyle.Right,
+            Width = 82,
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+        };
+        btnClearLog.Click += (_, _) => txtLog.Clear();
+
+        logHeaderPanel.Controls.Add(chkVerboseLog);
+        logHeaderPanel.Controls.Add(btnCopyMainLog);
+        logHeaderPanel.Controls.Add(btnClearLog);
+
+        txtLog = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            BackColor = Color.FromArgb(15, 23, 42),
+            ForeColor = Color.FromArgb(226, 232, 240),
+            Font = new Font("Consolas", 9F, FontStyle.Regular)
+        };
+
+        grpLog.Controls.Add(txtLog);
+        grpLog.Controls.Add(logHeaderPanel);
+
+        // ===== 3. 中間主分頁容器 (Dock = Fill) =====
+        var pnlCenterHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(10, 8, 10, 8),
+            BackColor = Color.FromArgb(241, 245, 249)
+        };
+
+        tabMain = new TabControl
+        {
+            Dock = DockStyle.Fill,
             Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
         };
 
-        pnlTopBar.Controls.AddRange(
-        [
-            rdoSerialMode, rdoSimulatorMode, lblPort, cboPorts, btnRefreshPorts,
-            lblSerialParams, btnConnect, chkAutoPoll, lblPollInterval,
-            nudPollInterval, btnReadOnce, lblConnectionStatus
-        ]);
+        tabManual = new TabPage("手動 I/O 監控 (Step 1)")
+        {
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(6)
+        };
+
+        tabAuto = new TabPage("機丙第三題自動控制 (Step 2)")
+        {
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(6)
+        };
+
+        BuildManualTab();
+        BuildAutoTab();
+
+        tabMain.TabPages.Add(tabManual);
+        tabMain.TabPages.Add(tabAuto);
+        pnlCenterHost.Controls.Add(tabMain);
+
+        pollTimer.Interval = 50;
+        pollTimer.Tick += PollTimer_Tick;
+
+        // 注意 WinForms Dock 加入順序：先 Fill，再 Bottom / Top（反向決定 z-order 停靠優先序）
+        Controls.Add(pnlCenterHost);
+        Controls.Add(grpLog);
+        Controls.Add(pnlTopBar);
+
+        ResumeLayout(false);
+    }
+
+    private void BuildManualTab()
+    {
+        var manualLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2
+        };
+        manualLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        manualLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 42F));
+        manualLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 58F));
 
         // ===== 輸入監控區 (X0~X7, X10~X17) =====
         grpInputs = new GroupBox
         {
             Text = "輸入接點狀態監控 (X0~X7 / X10~X17) — 16 點",
-            Location = new Point(16, 108),
-            Size = new Size(1008, 196),
-            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 0, 6),
+            Padding = new Padding(8, 4, 8, 6),
             BackColor = Color.White,
-            Font = new Font("Microsoft JhengHei UI", 10F, FontStyle.Bold),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
             ForeColor = Color.FromArgb(15, 23, 42)
         };
 
         lblSimulatorHint = new Label
         {
             Text = "提示：模擬器模式下，可直接點擊下方 X 指示燈模擬外部輸入訊號 ON/OFF。",
-            Location = new Point(390, 2),
-            AutoSize = true,
+            Dock = DockStyle.Top,
+            Height = 20,
             Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular),
             ForeColor = Color.FromArgb(37, 99, 235),
             Visible = false
@@ -215,9 +433,7 @@ partial class MainForm
 
         tblInputs = new TableLayoutPanel
         {
-            Location = new Point(14, 26),
-            Size = new Size(980, 158),
-            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+            Dock = DockStyle.Fill,
             ColumnCount = 8,
             RowCount = 2,
             BackColor = Color.White
@@ -233,38 +449,41 @@ partial class MainForm
         for (int i = 0; i < 16; i++)
         {
             int index = i;
+            string xName = Plc.Fx3uProtocol.GetPointName('X', index);
             var lamp = new IndicatorLamp
             {
-                LabelText = Plc.Fx3uProtocol.GetPointName('X', index),
-                Anchor = AnchorStyles.None,
-                Size = new Size(86, 68),
+                LabelText = xName,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(2),
                 Tag = index
             };
+            if (Mech03IoMap.XDescriptions.TryGetValue(index, out string? desc))
+            {
+                toolTip.SetToolTip(lamp, desc);
+            }
             lamp.Click += XLamp_Click;
             _xLamps[index] = lamp;
             tblInputs.Controls.Add(lamp, i % 8, i / 8);
         }
 
-        grpInputs.Controls.Add(lblSimulatorHint);
         grpInputs.Controls.Add(tblInputs);
+        grpInputs.Controls.Add(lblSimulatorHint);
 
         // ===== 輸出監控與強制控制區 (Y0~Y7, Y10~Y17) =====
         grpOutputs = new GroupBox
         {
             Text = "輸出接點狀態監控與強制控制 (Y0~Y7 / Y10~Y17) — 16 點",
-            Location = new Point(16, 316),
-            Size = new Size(1008, 286),
-            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0),
+            Padding = new Padding(8, 6, 8, 6),
             BackColor = Color.White,
-            Font = new Font("Microsoft JhengHei UI", 10F, FontStyle.Bold),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
             ForeColor = Color.FromArgb(15, 23, 42)
         };
 
         tblOutputs = new TableLayoutPanel
         {
-            Location = new Point(14, 28),
-            Size = new Size(980, 246),
-            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+            Dock = DockStyle.Fill,
             ColumnCount = 8,
             RowCount = 2,
             BackColor = Color.White
@@ -282,97 +501,475 @@ partial class MainForm
             int index = i;
             string yName = Plc.Fx3uProtocol.GetPointName('Y', index);
 
-            var cellPanel = new Panel
+            var cellLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                Margin = new Padding(4),
+                ColumnCount = 1,
+                RowCount = 2,
+                Margin = new Padding(3),
+                Padding = new Padding(2),
                 BackColor = Color.FromArgb(248, 250, 252)
             };
+            cellLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            cellLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 64F));
+            cellLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 36F));
 
             var lamp = new IndicatorLamp
             {
                 LabelText = yName,
-                Size = new Size(86, 64),
-                Location = new Point(14, 4)
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0)
             };
 
             var btn = new Button
             {
                 Text = $"{yName} OFF",
-                Size = new Size(96, 34),
-                Location = new Point(9, 72),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(4, 2, 4, 4),
                 Tag = index,
                 Enabled = false,
                 BackColor = Color.FromArgb(226, 232, 240),
                 ForeColor = Color.FromArgb(30, 41, 59),
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderColor = Color.FromArgb(148, 163, 184);
             btn.Click += YButton_Click;
 
-            cellPanel.Controls.Add(lamp);
-            cellPanel.Controls.Add(btn);
+            if (Mech03IoMap.YDescriptions.TryGetValue(index, out string? desc))
+            {
+                toolTip.SetToolTip(lamp, desc);
+                toolTip.SetToolTip(btn, desc);
+            }
+
+            cellLayout.Controls.Add(lamp, 0, 0);
+            cellLayout.Controls.Add(btn, 0, 1);
 
             _yLamps[index] = lamp;
             _yButtons[index] = btn;
-            tblOutputs.Controls.Add(cellPanel, i % 8, i / 8);
+            tblOutputs.Controls.Add(cellLayout, i % 8, i / 8);
         }
 
         grpOutputs.Controls.Add(tblOutputs);
 
-        // ===== 底部通訊紀錄區 =====
-        grpLog = new GroupBox
+        manualLayout.Controls.Add(grpInputs, 0, 0);
+        manualLayout.Controls.Add(grpOutputs, 0, 1);
+        tabManual.Controls.Add(manualLayout);
+    }
+
+    private void BuildAutoTab()
+    {
+        var autoRoot = new TableLayoutPanel
         {
-            Text = "通訊紀錄 (TX / RX Hex 封包)",
-            Location = new Point(16, 614),
-            Size = new Size(1008, 152),
-            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2
+        };
+        autoRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        autoRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 76F));
+        autoRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 24F));
+
+        // 上半部：左（控制與面板） + 右（狀態與步序）
+        var upperSplit = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0, 0, 0, 6)
+        };
+        upperSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
+        upperSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
+        upperSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        // 左側：上（主開關）+ 下（軟體面板與三色燈）
+        var leftStack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = new Padding(0, 0, 6, 0)
+        };
+        leftStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        leftStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 102F));
+        leftStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        // ===== 左上：自動控制啟停 =====
+        grpAutoControl = new GroupBox
+        {
+            Text = "自動控制主控開關 (C# 狀態機主導 X0~X17 -> Y0~Y17)",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 0, 6),
+            Padding = new Padding(8, 4, 8, 4),
             BackColor = Color.White,
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
         };
 
-        chkVerboseLog = new CheckBox
+        var autoCtrlGrid = new TableLayoutPanel
         {
-            Text = "顯示輪詢詳細封包",
-            Location = new Point(220, 0),
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 2
+        };
+        autoCtrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148F));
+        autoCtrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        autoCtrlGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 68F));
+        autoCtrlGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 32F));
+
+        btnToggleAuto = new Button
+        {
+            Text = "啟動自動控制",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 2, 10, 2),
+            Enabled = false,
+            BackColor = Color.FromArgb(16, 185, 129),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnToggleAuto.FlatAppearance.BorderSize = 0;
+        btnToggleAuto.Click += BtnToggleAuto_Click;
+
+        var sourceFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+
+        rdoHardwarePanel = new RadioButton
+        {
+            Text = "實體控制面板 (X13~X17)",
             AutoSize = true,
-            Checked = false,
-            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+            Margin = new Padding(0, 1, 0, 1),
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular)
         };
+        rdoHardwarePanel.CheckedChanged += PanelSource_CheckedChanged;
 
-        btnClearLog = new Button
+        rdoSoftwarePanel = new RadioButton
         {
-            Text = "清除紀錄",
-            Location = new Point(912, 18),
-            Size = new Size(82, 26),
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+            Text = "軟體控制面板 (下方操作)",
+            AutoSize = true,
+            Checked = true,
+            Margin = new Padding(0, 1, 0, 0),
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(37, 99, 235)
         };
-        btnClearLog.Click += (_, _) => txtLog.Clear();
+        rdoSoftwarePanel.CheckedChanged += PanelSource_CheckedChanged;
 
-        txtLog = new TextBox
+        sourceFlow.Controls.AddRange([rdoHardwarePanel, rdoSoftwarePanel]);
+
+        lblAutoHint = new Label
         {
-            Location = new Point(14, 48),
-            Size = new Size(980, 92),
-            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-            Multiline = true,
-            ReadOnly = true,
-            ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(15, 23, 42),
-            ForeColor = Color.FromArgb(226, 232, 240),
-            Font = new Font("Consolas", 9F, FontStyle.Regular)
+            Text = "※ 啟動自動控制後，手動 I/O 按鈕將暫時鎖定以防衝突。",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = new Font("Microsoft JhengHei UI", 8.2F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(100, 116, 139)
         };
 
-        grpLog.Controls.AddRange([chkVerboseLog, btnClearLog, txtLog]);
+        autoCtrlGrid.Controls.Add(btnToggleAuto, 0, 0);
+        autoCtrlGrid.Controls.Add(sourceFlow, 1, 0);
+        autoCtrlGrid.Controls.Add(lblAutoHint, 0, 1);
+        autoCtrlGrid.SetColumnSpan(lblAutoHint, 2);
+        grpAutoControl.Controls.Add(autoCtrlGrid);
 
-        // 輪詢計時器
-        pollTimer.Interval = 200;
-        pollTimer.Tick += PollTimer_Tick;
+        // ===== 左下：軟體控制面板 + 三色燈 =====
+        grpSoftPanel = new GroupBox
+        {
+            Text = "控制面板 (COS1 / COS2 / ST-RST / EMS / 三色燈)",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0),
+            Padding = new Padding(8, 4, 8, 6),
+            BackColor = Color.White,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
 
-        Controls.AddRange([pnlTopBar, grpInputs, grpOutputs, grpLog]);
+        var panelGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 3
+        };
+        panelGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
+        panelGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
+        panelGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 44F));
+        panelGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 26F));
+        panelGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 30F));
 
-        ResumeLayout(false);
+        grpCos1 = new GroupBox
+        {
+            Text = "COS1 模式 (X13)",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 4, 4),
+            Padding = new Padding(6, 2, 4, 2),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold)
+        };
+
+        var cos1Flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        rdoCos1Homing = new RadioButton { Text = "復歸模式 (左切/OFF)", AutoSize = true, Checked = true, Font = new Font("Microsoft JhengHei UI", 8.5F) };
+        rdoCos1Work = new RadioButton { Text = "工作模式 (右切/ON)", AutoSize = true, Font = new Font("Microsoft JhengHei UI", 8.5F) };
+        cos1Flow.Controls.AddRange([rdoCos1Homing, rdoCos1Work]);
+        grpCos1.Controls.Add(cos1Flow);
+
+        grpCos2 = new GroupBox
+        {
+            Text = "COS2 功能 (X14 / X15)",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(4, 0, 0, 4),
+            Padding = new Padding(6, 2, 4, 2),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold)
+        };
+
+        var cos2Flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        rdoCos2Single = new RadioButton { Text = "單一循環 (中段)", AutoSize = true, Checked = true, Font = new Font("Microsoft JhengHei UI", 8.5F) };
+        rdoCos2Continuous = new RadioButton { Text = "連續循環 4件 (X15)", AutoSize = true, Font = new Font("Microsoft JhengHei UI", 8.5F) };
+        rdoCos2Tuning = new RadioButton { Text = "指定/調機 # (X14)", AutoSize = true, Font = new Font("Microsoft JhengHei UI", 8.5F) };
+        cos2Flow.Controls.AddRange([rdoCos2Single, rdoCos2Continuous, rdoCos2Tuning]);
+        grpCos2.Controls.Add(cos2Flow);
+
+        btnSoftStartReset = new Button
+        {
+            Text = "ST / RST (啟動/復歸/步進)",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 2, 4, 4),
+            BackColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnSoftStartReset.FlatAppearance.BorderSize = 0;
+        btnSoftStartReset.Click += BtnSoftStartReset_Click;
+
+        chkSoftEms = new CheckBox
+        {
+            Appearance = Appearance.Button,
+            Text = "EMS 緊急停止 (正常)",
+            TextAlign = ContentAlignment.MiddleCenter,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(4, 2, 0, 4),
+            BackColor = Color.FromArgb(254, 226, 226),
+            ForeColor = Color.FromArgb(185, 28, 28),
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        chkSoftEms.FlatAppearance.BorderColor = Color.FromArgb(220, 38, 38);
+        chkSoftEms.CheckedChanged += ChkSoftEms_CheckedChanged;
+
+        var lampsRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            Margin = new Padding(0)
+        };
+        lampsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+        lampsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+        lampsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34F));
+        lampsRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        lampPanelRL = new IndicatorLamp { LabelText = "RL 紅燈(Y15)", OnColor = Color.FromArgb(220, 38, 38), Dock = DockStyle.Fill, Font = new Font("Microsoft JhengHei UI", 8.2F, FontStyle.Bold) };
+        lampPanelYL = new IndicatorLamp { LabelText = "YL 黃燈(Y16)", OnColor = Color.FromArgb(234, 179, 8), Dock = DockStyle.Fill, Font = new Font("Microsoft JhengHei UI", 8.2F, FontStyle.Bold) };
+        lampPanelGL = new IndicatorLamp { LabelText = "GL 綠燈(Y17)", OnColor = Color.FromArgb(22, 163, 74), Dock = DockStyle.Fill, Font = new Font("Microsoft JhengHei UI", 8.2F, FontStyle.Bold) };
+
+        lampsRow.Controls.Add(lampPanelRL, 0, 0);
+        lampsRow.Controls.Add(lampPanelYL, 1, 0);
+        lampsRow.Controls.Add(lampPanelGL, 2, 0);
+
+        panelGrid.Controls.Add(grpCos1, 0, 0);
+        panelGrid.Controls.Add(grpCos2, 1, 0);
+        panelGrid.Controls.Add(btnSoftStartReset, 0, 1);
+        panelGrid.Controls.Add(chkSoftEms, 1, 1);
+        panelGrid.Controls.Add(lampsRow, 0, 2);
+        panelGrid.SetColumnSpan(lampsRow, 2);
+        grpSoftPanel.Controls.Add(panelGrid);
+
+        leftStack.Controls.Add(grpAutoControl, 0, 0);
+        leftStack.Controls.Add(grpSoftPanel, 0, 1);
+
+        // ===== 右側：即時狀態看板與步序追蹤 =====
+        grpAutoStatus = new GroupBox
+        {
+            Text = "狀態機即時監控與步序追蹤",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0),
+            Padding = new Padding(10, 6, 10, 8),
+            BackColor = Color.White,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        var statusLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4
+        };
+        statusLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        statusLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+        statusLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        statusLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        statusLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        var stateRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0) };
+        lblCurrentStateTitle = new Label
+        {
+            Text = "目前狀態：",
+            AutoSize = true,
+            Margin = new Padding(0, 4, 4, 0),
+            ForeColor = Color.FromArgb(71, 85, 105)
+        };
+        lblCurrentStateValue = new Label
+        {
+            Text = "尚未啟動自動控制",
+            AutoSize = true,
+            Margin = new Padding(0, 2, 0, 0),
+            Font = new Font("Microsoft JhengHei UI", 10.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(30, 64, 175)
+        };
+        stateRow.Controls.AddRange([lblCurrentStateTitle, lblCurrentStateValue]);
+
+        lblStatusDetail = new Label
+        {
+            Text = "請先連線 PLC（或模擬器），再點擊「啟動自動控制」。",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 2, 0, 4),
+            BackColor = Color.FromArgb(248, 250, 252),
+            BorderStyle = BorderStyle.FixedSingle,
+            Padding = new Padding(6, 4, 6, 4),
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(30, 41, 59)
+        };
+
+        var badgesRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            Margin = new Padding(0, 0, 0, 4)
+        };
+        badgesRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+        badgesRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+        badgesRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34F));
+        badgesRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        lblOriginBadge = new Label
+        {
+            Text = "機械原點：未確認",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 4, 0),
+            TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = Color.FromArgb(226, 232, 240),
+            ForeColor = Color.FromArgb(51, 65, 85),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold)
+        };
+
+        lblCycleCounter = new Label
+        {
+            Text = "完成件數：0 / 1",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(2, 0, 2, 0),
+            TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = Color.FromArgb(239, 246, 255),
+            ForeColor = Color.FromArgb(30, 64, 175),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold)
+        };
+
+        lblDirectionInfo = new Label
+        {
+            Text = "料件方向：尚未判別",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(4, 0, 0, 0),
+            TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = Color.FromArgb(248, 250, 252),
+            ForeColor = Color.FromArgb(51, 65, 85),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold)
+        };
+
+        badgesRow.Controls.Add(lblOriginBadge, 0, 0);
+        badgesRow.Controls.Add(lblCycleCounter, 1, 0);
+        badgesRow.Controls.Add(lblDirectionInfo, 2, 0);
+
+        lstWorkflowSteps = new ListBox
+        {
+            Dock = DockStyle.Fill,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular),
+            IntegralHeight = false,
+            SelectionMode = SelectionMode.One
+        };
+        lstWorkflowSteps.Items.AddRange(
+        [
+            "S0  待機狀態 — 機械原點 (a0=ON, d0=ON, ps1=OFF, GL亮)",
+            "S1  推料缸伸出 (#) — Y0 ON → 等待 X0 (a1)",
+            "S2  方向判別與迴轉 (#) — X10 1次→朝左+90°(Y3/X3) / 2次→朝右-90°(Y4/X4)",
+            "S3  升降模組下降 (#) — Y7 ON → 等待 X7 (d1) → Y7 OFF",
+            "S4  真空吸盤吸料 (#) — Y5 ON → 等待 X5 (ps1) → Y5 OFF",
+            "S5  升降上升與推料退回 (#) — Y7→X6(d0) 且 Y0 OFF→X1(a0)",
+            "S6  迴轉至 0° 排料位 (#) — Y3+Y4 同啟 → 等待 X2 (b0)",
+            "S7  上位放氣排料 (#) — Y6 ON → 等待 X5=OFF + 0.5s 滑落"
+        ]);
+
+        statusLayout.Controls.Add(stateRow, 0, 0);
+        statusLayout.Controls.Add(lblStatusDetail, 0, 1);
+        statusLayout.Controls.Add(badgesRow, 0, 2);
+        statusLayout.Controls.Add(lstWorkflowSteps, 0, 3);
+        grpAutoStatus.Controls.Add(statusLayout);
+
+        upperSplit.Controls.Add(leftStack, 0, 0);
+        upperSplit.Controls.Add(grpAutoStatus, 1, 0);
+
+        // ===== 下方：機構感測器即時狀態 (X0~X7, X10) =====
+        grpAutoSensors = new GroupBox
+        {
+            Text = "機構感測器即時狀態 (X0~X7, X10) — 模擬器模式下可直接點擊切換測試流程",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0),
+            Padding = new Padding(6, 4, 6, 4),
+            BackColor = Color.White,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        tblAutoSensors = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 9,
+            RowCount = 1,
+            BackColor = Color.White
+        };
+
+        for (int col = 0; col < 9; col++)
+        {
+            tblAutoSensors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / 9F));
+        }
+        tblAutoSensors.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        for (int i = 0; i < 9; i++)
+        {
+            int xIndex = i;
+            string label = Mech03IoMap.XDescriptions.TryGetValue(xIndex, out string? desc)
+                ? desc
+                : Plc.Fx3uProtocol.GetPointName('X', xIndex);
+
+            var lamp = new IndicatorLamp
+            {
+                LabelText = label,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(1),
+                Font = new Font("Microsoft JhengHei UI", 7.8F, FontStyle.Bold),
+                Tag = xIndex
+            };
+            lamp.Click += XLamp_Click;
+            _autoSensorLamps[i] = lamp;
+            tblAutoSensors.Controls.Add(lamp, i, 0);
+        }
+
+        grpAutoSensors.Controls.Add(tblAutoSensors);
+
+        autoRoot.Controls.Add(upperSplit, 0, 0);
+        autoRoot.Controls.Add(grpAutoSensors, 0, 1);
+        tabAuto.Controls.Add(autoRoot);
     }
 }

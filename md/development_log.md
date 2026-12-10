@@ -44,3 +44,35 @@
 - 最終驗證結果：
   - `dotnet build Fx3uMonitor.slnx`：**建置成功（0 個警告、0 個錯誤）**
   - `dotnet test Fx3uMonitor.slnx --no-build`：**通過 39 / 失敗 0 / 總計 39（耗時 398 ms）**
+
+---
+
+## 3. Step 2：機丙第三題自動控制流程實作（2026-12-10）
+
+### 需求對齊 (`/grill-me` 三輪訪談)
+- 採 **C# 主控狀態機**（讀 `X0~X17`，差異同步強制寫入 `Y0~Y17`），並以雙頁籤保留 Step 1 手動 I/O 監控。
+- 同時支援實體面板 (`X13~X17`) 與軟體控制面板；維持簡單模擬器（手動點擊 X 燈號測試）。
+- 確認硬體邏輯：`X10=ON -> +90° (Y3)`、`X10=OFF -> -90° (Y4)`、`0° 排料 -> Y3+Y4 同啟 (Y2 無功能)`；吸盤為雙線圈保持閥；排料採上位直接放氣；調機模式每步 `#` 暫停；復歸採安全防撞順序（`d0 → a0 → 若有料先轉 0° 放氣 → 黃燈 0.5s 閃爍滿 3 秒`）。
+
+### 實作檔案
+- `Fx3uMonitor/Automation/Mech03IoMap.cs`：機丙第三題 X/Y 點位索引與中文標籤常數。
+- `Fx3uMonitor/Automation/Mech03Types.cs`：控制來源、模式列舉、狀態機步序、`PanelInputs`（含實體 X13~X17 解析）與 `Mech03Snapshot`。
+- `Fx3uMonitor/Automation/Mech03Controller.cs`：純 C# 狀態機控制核心（急停最高優先權、防撞復歸、黃燈 0.5s 閃爍滿 3 秒、單一/連續 4 件/調機 `#` 步進）。
+- `Fx3uMonitor/Controls/IndicatorLamp.cs`：新增 `OnColor` 屬性（附 `DesignerSerializationVisibility.Visible`），支援紅/黃/綠三色指示燈。
+- `Fx3uMonitor/MainForm.Designer.cs` & `MainForm.cs`：整合雙頁籤介面（手動監控 + 機丙第三題自動控制）、軟體面板、狀態看板、步序高亮清單、快速感測器列與 `SyncDesiredYOutputsAsync` 差異輸出同步。
+- `Fx3uMonitor.Tests/Mech03ControllerTests.cs`：新增 7 組完整狀態機單元測試。
+
+### 驗證結果
+- 修正 `WFO1000` (`OnColor` 序列化標註) 與進入復歸/工作狀態同週期立即輸出優化。
+- `dotnet build Fx3uMonitor.slnx`：**0 個警告、0 個錯誤**。
+- `dotnet test Fx3uMonitor.slnx`：**通過 46 / 失敗 0 / 總計 46（耗時 51 ms）**。
+
+---
+
+## 4. 新增獨立「動作流程監控視窗」與復歸診斷增強（2026-12-10）
+- 強化 `Mech03Controller.HandleHoming` 步驟 2 狀態訊息，直接顯示即時讀到的 `X0 / X1 / X6 / X5` 感測器數值以利現場排錯。
+- 新增 `Fx3uMonitor/WorkflowMonitorForm.cs`：
+  - 獨立非強制回應視窗，可由主畫面頂部「動作流程視窗」按鈕開啟。
+  - 以 2×2 四區塊同時條列 **復歸模式 (H0~H6)**、**單一循環 (S0~S8)**、**連續循環 (C0~C8)**、**指定功能/調機模式 (T0~T8)** 全部步驟。
+  - 頂部即時橫幅與對應區塊即時以 `▶`（執行中藍底）、`⏸`（調機 `#` 暫停橘底）、`✓`（已完成綠字）、`⚠`（急停紅底）明確指出目前所在步驟。
+- 驗證：`dotnet build Fx3uMonitor.slnx` 0 警告、0 錯誤；`dotnet test Fx3uMonitor.slnx` 46/46 全數通過。

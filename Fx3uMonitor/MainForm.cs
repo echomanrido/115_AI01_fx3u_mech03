@@ -1,3 +1,4 @@
+using Fx3uMonitor.Automation;
 using Fx3uMonitor.Plc;
 
 namespace Fx3uMonitor;
@@ -11,11 +12,21 @@ public partial class MainForm : Form
     private readonly bool[] _currentYStates = new bool[Fx3uProtocol.PointCount];
     private bool _isPollingBusy;
 
+    // ===== Step 2 機丙第三題自動控制狀態 =====
+    private readonly Mech03Controller _mech03Controller = new();
+    private bool _autoControlEnabled;
+    private bool _softStartResetPendingPulse;
+    private MachineState? _lastLoggedAutoState;
+    private WorkflowMonitorForm? _workflowForm;
+    private Mech03Snapshot? _lastAutoSnapshot;
+    private PanelInputs _lastPanelInputs;
+
     public MainForm()
     {
         InitializeComponent();
         RefreshAvailablePorts();
         UpdateConnectionUiState(false);
+        UpdateSoftPanelEnabledState();
     }
 
     private void RefreshAvailablePorts()
@@ -45,10 +56,7 @@ public partial class MainForm : Form
         btnRefreshPorts.Enabled = isSerial && !isConnected;
         lblSimulatorHint.Visible = !isSerial;
 
-        foreach (var lamp in _xLamps)
-        {
-            lamp.Cursor = !isSerial && isConnected ? Cursors.Hand : Cursors.Default;
-        }
+        UpdateSimulatorLampCursors();
     }
 
     private void BtnRefreshPorts_Click(object? sender, EventArgs e)
@@ -115,6 +123,7 @@ public partial class MainForm : Form
     private void DisconnectPlc()
     {
         pollTimer.Stop();
+        StopAutoControl(logReason: false);
 
         if (_plcClient is not null)
         {
@@ -148,6 +157,7 @@ public partial class MainForm : Form
         cboPorts.Enabled = !connected && rdoSerialMode.Checked;
         btnRefreshPorts.Enabled = !connected && rdoSerialMode.Checked;
         btnReadOnce.Enabled = connected;
+        btnToggleAuto.Enabled = connected;
 
         btnConnect.Text = connected ? "斷線" : "連線";
         btnConnect.BackColor = connected
@@ -161,19 +171,190 @@ public partial class MainForm : Form
             ? Color.FromArgb(21, 128, 61)
             : Color.FromArgb(100, 116, 139);
 
+        UpdateManualYButtonsEnabled();
+        UpdateSimulatorLampCursors();
+        lblSimulatorHint.Visible = rdoSimulatorMode.Checked;
+    }
+
+    private void UpdateManualYButtonsEnabled()
+    {
+        bool allowManual = _plcClient is { IsConnected: true } && !_autoControlEnabled;
         foreach (var btn in _yButtons)
         {
-            btn.Enabled = connected;
+            btn.Enabled = allowManual;
         }
+    }
 
-        bool canClickX = connected && _plcClient is Fx3uSimulatorClient;
+    private void UpdateSimulatorLampCursors()
+    {
+        bool canClickX = _plcClient is Fx3uSimulatorClient { IsConnected: true };
         foreach (var lamp in _xLamps)
         {
             lamp.Cursor = canClickX ? Cursors.Hand : Cursors.Default;
         }
-
-        lblSimulatorHint.Visible = rdoSimulatorMode.Checked;
+        foreach (var lamp in _autoSensorLamps)
+        {
+            lamp.Cursor = canClickX ? Cursors.Hand : Cursors.Default;
+        }
     }
+
+    // ===== Step 2 自動控制按鈕與面板事件 =====
+
+    private async void BtnToggleAuto_Click(object? sender, EventArgs e)
+    {
+        if (_autoControlEnabled)
+        {
+            StopAutoControl(logReason: true);
+            return;
+        }
+
+        if (_plcClient is not { IsConnected: true })
+        {
+            return;
+        }
+
+        _mech03Controller.Reset();
+        _softStartResetPendingPulse = false;
+        _lastLoggedAutoState = null;
+        _autoControlEnabled = true;
+
+        btnToggleAuto.Text = "停止自動控制";
+        btnToggleAuto.BackColor = Color.FromArgb(220, 38, 38);
+        UpdateManualYButtonsEnabled();
+
+        if (!chkAutoPoll.Checked)
+        {
+            chkAutoPoll.Checked = true;
+        }
+        pollTimer.Start();
+
+        AppendLog("[自動控制] 已啟動機丙第三題狀態機控制。");
+        await PollOnceAsync();
+    }
+
+    private void BtnOpenWorkflowWindow_Click(object? sender, EventArgs e)
+    {
+        if (_workflowForm is null || _workflowForm.IsDisposed)
+        {
+            _workflowForm = new WorkflowMonitorForm();
+            _workflowForm.Show(this);
+        }
+        else
+        {
+            if (_workflowForm.WindowState == FormWindowState.Minimized)
+            {
+                _workflowForm.WindowState = FormWindowState.Normal;
+            }
+            _workflowForm.BringToFront();
+            _workflowForm.Focus();
+        }
+
+        _workflowForm.UpdateProgress(_autoControlEnabled, _lastPanelInputs, _lastAutoSnapshot, (bool[])_currentXStates.Clone(), (bool[])_currentYStates.Clone());
+    }
+
+    private void UpdateWorkflowWindow()
+    {
+        if (_workflowForm is { IsDisposed: false })
+        {
+            _workflowForm.UpdateProgress(_autoControlEnabled, _lastPanelInputs, _lastAutoSnapshot, (bool[])_currentXStates.Clone(), (bool[])_currentYStates.Clone());
+        }
+    }
+
+    private void StopAutoControl(bool logReason)
+    {
+        if (!_autoControlEnabled)
+        {
+            return;
+        }
+
+        _autoControlEnabled = false;
+        _softStartResetPendingPulse = false;
+        _lastLoggedAutoState = null;
+        _lastAutoSnapshot = null;
+
+        btnToggleAuto.Text = "啟動自動控制";
+        btnToggleAuto.BackColor = Color.FromArgb(16, 185, 129);
+        lblCurrentStateValue.Text = "已停止自動控制";
+        lblStatusDetail.Text = "自動控制已停止，目前可切回「手動 I/O 監控」自由操作。";
+        lstWorkflowSteps.ClearSelected();
+
+        UpdateManualYButtonsEnabled();
+        UpdateWorkflowWindow();
+
+        if (logReason)
+        {
+            AppendLog("[自動控制] 已停止機丙第三題狀態機控制。");
+        }
+    }
+
+    private void PanelSource_CheckedChanged(object? sender, EventArgs e)
+    {
+        UpdateSoftPanelEnabledState();
+    }
+
+    private void UpdateSoftPanelEnabledState()
+    {
+        bool useSoft = rdoSoftwarePanel.Checked;
+        grpCos1.Enabled = useSoft;
+        grpCos2.Enabled = useSoft;
+        btnSoftStartReset.Enabled = useSoft;
+        chkSoftEms.Enabled = useSoft;
+    }
+
+    private async void BtnSoftStartReset_Click(object? sender, EventArgs e)
+    {
+        if (!_autoControlEnabled)
+        {
+            MessageBox.Show("請先點擊「啟動自動控制」後再按 ST/RST。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        _softStartResetPendingPulse = true;
+        await PollOnceAsync();
+    }
+
+    private async void ChkSoftEms_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (chkSoftEms.Checked)
+        {
+            chkSoftEms.Text = "EMS 緊急停止 (已觸發 — 點擊解除)";
+            chkSoftEms.BackColor = Color.FromArgb(220, 38, 38);
+            chkSoftEms.ForeColor = Color.White;
+        }
+        else
+        {
+            chkSoftEms.Text = "EMS 緊急停止 (目前：正常)";
+            chkSoftEms.BackColor = Color.FromArgb(254, 226, 226);
+            chkSoftEms.ForeColor = Color.FromArgb(185, 28, 28);
+        }
+
+        if (_autoControlEnabled)
+        {
+            await PollOnceAsync();
+        }
+    }
+
+    private PanelInputs ReadCurrentPanelInputs()
+    {
+        if (rdoHardwarePanel.Checked)
+        {
+            return PanelInputs.FromPlcInputs(_currentXStates);
+        }
+
+        MainMode mainMode = rdoCos1Work.Checked ? MainMode.Work : MainMode.Homing;
+        WorkSubMode subMode = rdoCos2Continuous.Checked
+            ? WorkSubMode.ContinuousCycle
+            : rdoCos2Tuning.Checked
+                ? WorkSubMode.StepTuning
+                : WorkSubMode.SingleCycle;
+
+        bool startPulse = _softStartResetPendingPulse;
+        _softStartResetPendingPulse = false;
+
+        return new PanelInputs(mainMode, subMode, startPulse, chkSoftEms.Checked);
+    }
+
+    // ===== 輪詢與通訊邏輯 =====
 
     private void ChkAutoPoll_CheckedChanged(object? sender, EventArgs e)
     {
@@ -215,13 +396,52 @@ public partial class MainForm : Form
         _isPollingBusy = true;
         try
         {
-            bool[] xStates = await _plcClient.ReadX0ToX17Async();
-            bool[] yStates = await _plcClient.ReadY0ToY17Async();
+            // S1 推料期間略過重複 ReadY，全力高速讀取 X0~X17 以精準捕捉 X10 的兩次脈衝
+            bool isFastScanS1 = _autoControlEnabled
+                             && _mech03Controller.CurrentState == MachineState.Work_S1_PushOut;
 
+            bool[] xStates = await _plcClient.ReadX0ToX17Async();
             Array.Copy(xStates, _currentXStates, Fx3uProtocol.PointCount);
-            Array.Copy(yStates, _currentYStates, Fx3uProtocol.PointCount);
+
+            if (!isFastScanS1)
+            {
+                bool[] yStates = await _plcClient.ReadY0ToY17Async();
+                Array.Copy(yStates, _currentYStates, Fx3uProtocol.PointCount);
+            }
 
             ApplyXStatesToUi(_currentXStates);
+
+            // 若啟用自動控制，執行一次狀態機掃描並僅針對差異點位同步強制輸出 Y
+            if (_autoControlEnabled)
+            {
+                PanelInputs panelInputs = ReadCurrentPanelInputs();
+                Mech03Snapshot snapshot = _mech03Controller.Step(_currentXStates, panelInputs, DateTimeOffset.Now);
+
+                // 若軟體脈衝已消耗，立即再執行一次無按鍵狀態更新 _prevStartReset=false，確保下次點擊一定產生上升緣
+                if (panelInputs.StartResetPressed && rdoSoftwarePanel.Checked)
+                {
+                    snapshot = _mech03Controller.Step(
+                        _currentXStates,
+                        panelInputs with { StartResetPressed = false },
+                        DateTimeOffset.Now);
+                }
+
+                await SyncDesiredYOutputsAsync(snapshot.DesiredY, skipRefreshRead: isFastScanS1);
+                _lastPanelInputs = panelInputs;
+                _lastAutoSnapshot = snapshot;
+                ApplyAutoSnapshotToUi(snapshot);
+                UpdateWorkflowWindow();
+
+                // S1 推料期間自動切到極速 15ms 輪詢間隔，離開 S1 立即恢復使用者設定間隔
+                int targetInterval = snapshot.State == MachineState.Work_S1_PushOut
+                    ? 15
+                    : (int)nudPollInterval.Value;
+                if (pollTimer.Interval != targetInterval)
+                {
+                    pollTimer.Interval = targetInterval;
+                }
+            }
+
             ApplyYStatesToUi(_currentYStates);
 
             lblConnectionStatus.Text = $"狀態：已連線 — {_plcClient.ConnectionInfo}（更新：{DateTime.Now:HH:mm:ss.f}）";
@@ -231,7 +451,7 @@ public partial class MainForm : Form
         {
             lblConnectionStatus.Text = $"狀態：通訊異常 — {ex.Message}";
             lblConnectionStatus.ForeColor = Color.FromArgb(220, 38, 38);
-            AppendLog($"[錯誤] 讀取失敗：{ex.Message}");
+            AppendLog($"[錯誤] 讀取或同步失敗：{ex.Message}");
         }
         finally
         {
@@ -239,8 +459,108 @@ public partial class MainForm : Form
         }
     }
 
+    private async Task SyncDesiredYOutputsAsync(bool[] desiredY, bool skipRefreshRead = false)
+    {
+        if (_plcClient is not { IsConnected: true })
+        {
+            return;
+        }
+
+        bool anyChanged = false;
+        for (int i = 0; i < Fx3uProtocol.PointCount; i++)
+        {
+            // Y2 本機台無功能，略過控制
+            if (i == Mech03IoMap.Y2_AuxLock_Unused)
+            {
+                continue;
+            }
+
+            if (desiredY[i] != _currentYStates[i])
+            {
+                bool ack = await _plcClient.ForceYAsync(i, desiredY[i]);
+                if (ack)
+                {
+                    _currentYStates[i] = desiredY[i];
+                    anyChanged = true;
+                }
+            }
+        }
+
+        if (anyChanged && !skipRefreshRead)
+        {
+            bool[] refreshedY = await _plcClient.ReadY0ToY17Async();
+            Array.Copy(refreshedY, _currentYStates, Fx3uProtocol.PointCount);
+        }
+    }
+
+    private void ApplyAutoSnapshotToUi(Mech03Snapshot snapshot)
+    {
+        lblCurrentStateValue.Text = snapshot.StateDisplayName;
+        lblCurrentStateValue.ForeColor = snapshot.State == MachineState.EmergencyStop
+            ? Color.FromArgb(220, 38, 38)
+            : snapshot.State == MachineState.Standby
+                ? Color.FromArgb(21, 128, 61)
+                : Color.FromArgb(30, 64, 175);
+
+        lblStatusDetail.Text = snapshot.StatusMessage;
+
+        lblOriginBadge.Text = snapshot.IsAtOrigin ? "機械原點：已到位" : "機械原點：未到位";
+        lblOriginBadge.BackColor = snapshot.IsAtOrigin
+            ? Color.FromArgb(220, 252, 231)
+            : Color.FromArgb(254, 243, 199);
+        lblOriginBadge.ForeColor = snapshot.IsAtOrigin
+            ? Color.FromArgb(21, 128, 61)
+            : Color.FromArgb(180, 83, 9);
+
+        lblCycleCounter.Text = $"完成件數：{snapshot.CompletedCycles} / {snapshot.TargetCycles}";
+        lblDirectionInfo.Text = snapshot.PickDirectionPlus90 switch
+        {
+            true => "開口朝左 (+90°, X10<2次)",
+            false => "開口朝右 (-90°, X10>=2次)",
+            null => "料件方向：尚未判別"
+        };
+
+        if (!string.IsNullOrWhiteSpace(snapshot.DirectionDecisionLog))
+        {
+            AppendLog(snapshot.DirectionDecisionLog);
+        }
+
+        int stepIdx = snapshot.State switch
+        {
+            MachineState.Standby => 0,
+            MachineState.Work_S1_PushOut => 1,
+            MachineState.Work_S2_RotateToPick => 2,
+            MachineState.Work_S3_LiftDown => 3,
+            MachineState.Work_S4_VacuumPick => 4,
+            MachineState.Work_S5_LiftUpAndRetract => 5,
+            MachineState.Work_S6_RotateToZero => 6,
+            MachineState.Work_S7_ReleasePart => 7,
+            _ => -1
+        };
+
+        if (stepIdx >= 0 && stepIdx < lstWorkflowSteps.Items.Count)
+        {
+            lstWorkflowSteps.SelectedIndex = stepIdx;
+        }
+        else
+        {
+            lstWorkflowSteps.ClearSelected();
+        }
+
+        if (_lastLoggedAutoState != snapshot.State)
+        {
+            _lastLoggedAutoState = snapshot.State;
+            AppendLog($"[狀態切換] {snapshot.StateDisplayName} — {snapshot.StatusMessage}");
+        }
+    }
+
     private async void YButton_Click(object? sender, EventArgs e)
     {
+        if (_autoControlEnabled)
+        {
+            return;
+        }
+
         if (sender is not Button btn || btn.Tag is not int pointIndex)
         {
             return;
@@ -265,7 +585,6 @@ public partial class MainForm : Form
                 return;
             }
 
-            // 寫入成功後立即回讀一次 Y 狀態，確保畫面燈號與實體 PLC 同步
             bool[] latestY = await _plcClient.ReadY0ToY17Async();
             Array.Copy(latestY, _currentYStates, Fx3uProtocol.PointCount);
             ApplyYStatesToUi(_currentYStates);
@@ -277,10 +596,7 @@ public partial class MainForm : Form
         }
         finally
         {
-            if (_plcClient is { IsConnected: true })
-            {
-                btn.Enabled = true;
-            }
+            UpdateManualYButtonsEnabled();
         }
     }
 
@@ -304,6 +620,11 @@ public partial class MainForm : Form
         {
             _xLamps[i].IsOn = states[i];
         }
+
+        for (int i = 0; i < _autoSensorLamps.Length; i++)
+        {
+            _autoSensorLamps[i].IsOn = states[i];
+        }
     }
 
     private void ApplyYStatesToUi(bool[] states)
@@ -322,11 +643,14 @@ public partial class MainForm : Form
                 ? Color.White
                 : Color.FromArgb(30, 41, 59);
         }
+
+        lampPanelRL.IsOn = states[Mech03IoMap.Y15_RedLamp_RL];
+        lampPanelYL.IsOn = states[Mech03IoMap.Y16_YellowLamp_YL];
+        lampPanelGL.IsOn = states[Mech03IoMap.Y17_GreenLamp_GL];
     }
 
     private void OnPlcRawLogEmitted(string message)
     {
-        // 避免高頻輪詢洗版，除非使用者勾選「顯示輪詢詳細封包」
         bool isPollPacket = message.Contains("Read X0~X17", StringComparison.Ordinal)
                          || message.Contains("Read Y0~Y17", StringComparison.Ordinal);
 
