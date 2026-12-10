@@ -41,6 +41,7 @@ partial class MainForm
     // ===== 頁籤 2：機丙第三題自動控制 (Step 2) =====
     private GroupBox grpAutoControl = null!;
     private Button btnToggleAuto = null!;
+    private Button btnTestPusherDirection = null!;
     private RadioButton rdoHardwarePanel = null!;
     private RadioButton rdoSoftwarePanel = null!;
     private Label lblAutoHint = null!;
@@ -608,10 +609,11 @@ partial class MainForm
         var autoCtrlGrid = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
+            ColumnCount = 3,
             RowCount = 2
         };
-        autoCtrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148F));
+        autoCtrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 134F));
+        autoCtrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128F));
         autoCtrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         autoCtrlGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 68F));
         autoCtrlGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 32F));
@@ -620,16 +622,32 @@ partial class MainForm
         {
             Text = "啟動自動控制",
             Dock = DockStyle.Fill,
-            Margin = new Padding(0, 2, 10, 2),
+            Margin = new Padding(0, 2, 6, 2),
             Enabled = false,
             BackColor = Color.FromArgb(16, 185, 129),
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold),
             Cursor = Cursors.Hand
         };
         btnToggleAuto.FlatAppearance.BorderSize = 0;
         btnToggleAuto.Click += BtnToggleAuto_Click;
+
+        btnTestPusherDirection = new Button
+        {
+            Text = "推料開口專測",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 2, 8, 2),
+            Enabled = false,
+            BackColor = Color.FromArgb(234, 88, 12),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnTestPusherDirection.FlatAppearance.BorderSize = 0;
+        btnTestPusherDirection.Click += BtnTestPusherDirection_Click;
+        toolTip.SetToolTip(btnTestPusherDirection, "僅推料缸伸出並高速連續讀取 X10 脈衝次數，判別開口朝左/朝右後自動退回。");
 
         var sourceFlow = new FlowLayoutPanel
         {
@@ -641,20 +659,20 @@ partial class MainForm
 
         rdoHardwarePanel = new RadioButton
         {
-            Text = "實體控制面板 (X13~X17)",
+            Text = "實體面板 (X13~X17)",
             AutoSize = true,
             Margin = new Padding(0, 1, 0, 1),
-            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular)
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
         };
         rdoHardwarePanel.CheckedChanged += PanelSource_CheckedChanged;
 
         rdoSoftwarePanel = new RadioButton
         {
-            Text = "軟體控制面板 (下方操作)",
+            Text = "軟體面板 (下方操作)",
             AutoSize = true,
             Checked = true,
             Margin = new Padding(0, 1, 0, 0),
-            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold),
             ForeColor = Color.FromArgb(37, 99, 235)
         };
         rdoSoftwarePanel.CheckedChanged += PanelSource_CheckedChanged;
@@ -663,17 +681,18 @@ partial class MainForm
 
         lblAutoHint = new Label
         {
-            Text = "※ 啟動自動控制後，手動 I/O 按鈕將暫時鎖定以防衝突。",
+            Text = "※ 啟動自動控制後，手動 I/O 按鈕將暫時鎖定；「推料開口專測」可單獨高速測試 X10 方向判別。",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
-            Font = new Font("Microsoft JhengHei UI", 8.2F, FontStyle.Regular),
+            Font = new Font("Microsoft JhengHei UI", 8F, FontStyle.Regular),
             ForeColor = Color.FromArgb(100, 116, 139)
         };
 
         autoCtrlGrid.Controls.Add(btnToggleAuto, 0, 0);
-        autoCtrlGrid.Controls.Add(sourceFlow, 1, 0);
+        autoCtrlGrid.Controls.Add(btnTestPusherDirection, 1, 0);
+        autoCtrlGrid.Controls.Add(sourceFlow, 2, 0);
         autoCtrlGrid.Controls.Add(lblAutoHint, 0, 1);
-        autoCtrlGrid.SetColumnSpan(lblAutoHint, 2);
+        autoCtrlGrid.SetColumnSpan(lblAutoHint, 3);
         grpAutoControl.Controls.Add(autoCtrlGrid);
 
         // ===== 左下：軟體控制面板 + 三色燈 =====

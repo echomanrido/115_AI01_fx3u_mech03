@@ -15,6 +15,7 @@ public partial class MainForm : Form
     // ===== Step 2 機丙第三題自動控制狀態 =====
     private readonly Mech03Controller _mech03Controller = new();
     private bool _autoControlEnabled;
+    private bool _isPusherTestRunning;
     private bool _softStartResetPendingPulse;
     private MachineState? _lastLoggedAutoState;
     private WorkflowMonitorForm? _workflowForm;
@@ -157,7 +158,8 @@ public partial class MainForm : Form
         cboPorts.Enabled = !connected && rdoSerialMode.Checked;
         btnRefreshPorts.Enabled = !connected && rdoSerialMode.Checked;
         btnReadOnce.Enabled = connected;
-        btnToggleAuto.Enabled = connected;
+        btnToggleAuto.Enabled = connected && !_isPusherTestRunning;
+        btnTestPusherDirection.Enabled = connected && !_autoControlEnabled && !_isPusherTestRunning;
 
         btnConnect.Text = connected ? "斷線" : "連線";
         btnConnect.BackColor = connected
@@ -178,11 +180,13 @@ public partial class MainForm : Form
 
     private void UpdateManualYButtonsEnabled()
     {
-        bool allowManual = _plcClient is { IsConnected: true } && !_autoControlEnabled;
+        bool allowManual = _plcClient is { IsConnected: true } && !_autoControlEnabled && !_isPusherTestRunning;
         foreach (var btn in _yButtons)
         {
             btn.Enabled = allowManual;
         }
+        btnToggleAuto.Enabled = _plcClient is { IsConnected: true } && !_isPusherTestRunning;
+        btnTestPusherDirection.Enabled = _plcClient is { IsConnected: true } && !_autoControlEnabled && !_isPusherTestRunning;
     }
 
     private void UpdateSimulatorLampCursors()
@@ -284,6 +288,191 @@ public partial class MainForm : Form
         if (logReason)
         {
             AppendLog("[自動控制] 已停止機丙第三題狀態機控制。");
+        }
+    }
+
+    private async void BtnTestPusherDirection_Click(object? sender, EventArgs e)
+    {
+        if (_plcClient is not { IsConnected: true } || _autoControlEnabled || _isPusherTestRunning)
+        {
+            return;
+        }
+
+        _isPusherTestRunning = true;
+        bool wasPolling = pollTimer.Enabled;
+        pollTimer.Stop();
+        UpdateManualYButtonsEnabled();
+        btnTestPusherDirection.Text = "專測執行中...";
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var timeline = new List<string>();
+        int scanCount = 0;
+        int riseCount = 0;
+        bool reachedFront = false;
+
+        try
+        {
+            // 等待任何進行中的輪詢結束
+            while (_isPollingBusy)
+            {
+                await Task.Delay(10);
+            }
+
+            lblCurrentStateValue.Text = "推料開口專測中（高速掃描 X10）";
+            lblCurrentStateValue.ForeColor = Color.FromArgb(234, 88, 12);
+            lblStatusDetail.Text = "正在啟動推料缸 (Y0 ON) 並以序列埠最高速連續取樣 X10 (s1)...";
+            AppendLog("========== 【開始推料與開口方向專測】 ==========");
+
+            // 讀取初始 X 狀態
+            bool[] initX = await _plcClient.ReadX0ToX17Async();
+            Array.Copy(initX, _currentXStates, Fx3uProtocol.PointCount);
+            ApplyXStatesToUi(_currentXStates);
+
+            bool prevX10 = initX[Mech03IoMap.X10_PartDirSensor_s1];
+            if (prevX10)
+            {
+                riseCount = 1;
+                timeline.Add("+0ms [初始即為1 第1次]");
+            }
+
+            // 啟動推料缸伸出 Y0 ON
+            await _plcClient.ForceYAsync(Mech03IoMap.Y0_PusherExtend_A, true);
+            _currentYStates[Mech03IoMap.Y0_PusherExtend_A] = true;
+            ApplyYStatesToUi(_currentYStates);
+            sw.Restart();
+
+            const int maxPushTimeoutMs = 6000;
+            const int postFrontExtraMs = 120;
+            long? frontReachedMs = null;
+
+            // 無 Timer 延遲極速連續讀取 X0~X17，完整捕捉 X10 上升緣/下降緣
+            while (sw.ElapsedMilliseconds < maxPushTimeoutMs && _plcClient is { IsConnected: true })
+            {
+                bool[] x = await _plcClient.ReadX0ToX17Async();
+                scanCount++;
+                long elapsedMs = sw.ElapsedMilliseconds;
+
+                bool curX10 = x[Mech03IoMap.X10_PartDirSensor_s1];
+                if (curX10 != prevX10)
+                {
+                    if (curX10)
+                    {
+                        riseCount++;
+                        timeline.Add($"+{elapsedMs}ms [0→1 第{riseCount}次]");
+                    }
+                    else
+                    {
+                        timeline.Add($"+{elapsedMs}ms [1→0]");
+                    }
+                    prevX10 = curX10;
+                }
+
+                Array.Copy(x, _currentXStates, Fx3uProtocol.PointCount);
+                ApplyXStatesToUi(_currentXStates);
+
+                if (x[Mech03IoMap.X0_PusherFront_a1])
+                {
+                    reachedFront = true;
+                    frontReachedMs ??= elapsedMs;
+                    if (elapsedMs - frontReachedMs.Value >= postFrontExtraMs)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            long totalPushMs = sw.ElapsedMilliseconds;
+            double avgScanMs = scanCount > 0 ? (double)totalPushMs / scanCount : 0;
+            string timelineText = timeline.Count > 0 ? string.Join(" -> ", timeline) : "全程 X10 皆為 0 (無觸發)";
+            string verdict = riseCount >= 2
+                ? "開口朝右（偵測 >= 2 次，凹槽側 → -90° / Y4）"
+                : riseCount == 1
+                    ? "開口朝左（偵測 1 次，實體面 → +90° / Y3）"
+                    : "未偵測到 X10 觸發（0 次，預設朝左 +90°；請確認料件與感測器）";
+
+            AppendLog($"[專測統計] 到位={(reachedFront ? "是(X0=ON)" : "逾時未到位")} | 耗時 {totalPushMs} ms | 共掃描 {scanCount} 次 (平均 {avgScanMs:F1} ms/次)");
+            AppendLog($"[專測歷程] X10 變化：{timelineText}");
+            AppendLog($"★【專測判定】X10 上升緣 = {riseCount} 次 → {verdict}");
+            AppendLog("==================================================");
+
+            lblDirectionInfo.Text = riseCount >= 2
+                ? $"專測：開口朝右 ({riseCount}次)"
+                : $"專測：開口朝左 ({riseCount}次)";
+            lblStatusDetail.Text = $"專測判定：X10 觸發 {riseCount} 次（{avgScanMs:F0}ms/次）→ 旋轉缸轉向中...";
+
+            // 依判別結果驅動旋轉缸跟著動作：朝左 -> +90° (Y3 ON, Y4 OFF, 等 X3)；朝右 -> -90° (Y3 OFF, Y4 ON, 等 X4)
+            bool pickPlus90 = riseCount < 2;
+            await _plcClient.ForceYAsync(Mech03IoMap.Y3_RotaryPlus90_B1, pickPlus90);
+            await _plcClient.ForceYAsync(Mech03IoMap.Y4_RotaryMinus90_B2, !pickPlus90);
+            _currentYStates[Mech03IoMap.Y3_RotaryPlus90_B1] = pickPlus90;
+            _currentYStates[Mech03IoMap.Y4_RotaryMinus90_B2] = !pickPlus90;
+            ApplyYStatesToUi(_currentYStates);
+
+            string targetAngleText = pickPlus90 ? "+90° (Y3 ON / 等 X3 b1)" : "-90° (Y4 ON / 等 X4 b2)";
+            AppendLog($"[專測旋轉] 驅動旋轉缸轉至 {targetAngleText}...");
+
+            var rotSw = System.Diagnostics.Stopwatch.StartNew();
+            bool rotReached = false;
+            const int rotaryTimeoutMs = 3000;
+            while (rotSw.ElapsedMilliseconds < rotaryTimeoutMs && _plcClient is { IsConnected: true })
+            {
+                bool[] x = await _plcClient.ReadX0ToX17Async();
+                Array.Copy(x, _currentXStates, Fx3uProtocol.PointCount);
+                ApplyXStatesToUi(_currentXStates);
+
+                bool reached = pickPlus90
+                    ? x[Mech03IoMap.X3_RotaryPlus90_b1]
+                    : x[Mech03IoMap.X4_RotaryMinus90_b2];
+                if (reached)
+                {
+                    rotReached = true;
+                    break;
+                }
+            }
+
+            AppendLog($"[專測旋轉] 旋轉缸{(rotReached ? $"已到位 ({targetAngleText}，耗時 {rotSw.ElapsedMilliseconds} ms)" : $"逾時未偵測到定位點 ({targetAngleText})")}");
+            lblStatusDetail.Text = $"專測完成：X10={riseCount} 次 → {(pickPlus90 ? "開口朝左 (+90°)" : "開口朝右 (-90°)")}，旋轉{(rotReached ? "已到位" : "逾時")}。";
+
+            // 停留 0.8 秒讓現場目視確認吸盤與料件方向，再自動退回推料缸
+            await Task.Delay(800);
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[錯誤] 推料開口專測失敗：{ex.Message}");
+            lblStatusDetail.Text = $"推料開口專測失敗：{ex.Message}";
+        }
+        finally
+        {
+            // 安全復原：關閉推料缸 Y0 OFF 並關閉旋轉缸 Y3/Y4
+            try
+            {
+                if (_plcClient is { IsConnected: true })
+                {
+                    await _plcClient.ForceYAsync(Mech03IoMap.Y0_PusherExtend_A, false);
+                    await _plcClient.ForceYAsync(Mech03IoMap.Y3_RotaryPlus90_B1, false);
+                    await _plcClient.ForceYAsync(Mech03IoMap.Y4_RotaryMinus90_B2, false);
+                    _currentYStates[Mech03IoMap.Y0_PusherExtend_A] = false;
+                    _currentYStates[Mech03IoMap.Y3_RotaryPlus90_B1] = false;
+                    _currentYStates[Mech03IoMap.Y4_RotaryMinus90_B2] = false;
+                    ApplyYStatesToUi(_currentYStates);
+                    AppendLog("[專測復原] 已送出 Y0/Y3/Y4 OFF，推料缸退回後端點。");
+                }
+            }
+            catch
+            {
+                // 忽略斷線時的復原例外
+            }
+
+            _isPusherTestRunning = false;
+            btnTestPusherDirection.Text = "推料開口專測";
+            lblCurrentStateValue.Text = "專測完成（可再次點擊或啟動自動控制）";
+            lblCurrentStateValue.ForeColor = Color.FromArgb(21, 128, 61);
+            UpdateManualYButtonsEnabled();
+
+            if (wasPolling && chkAutoPoll.Checked && _plcClient is { IsConnected: true })
+            {
+                pollTimer.Start();
+            }
         }
     }
 
