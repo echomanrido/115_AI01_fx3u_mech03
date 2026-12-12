@@ -1,3 +1,6 @@
+﻿using System.Diagnostics;
+using Fx3uMonitor.Automation;
+
 namespace Fx3uMonitor.Plc;
 
 /// <summary>
@@ -10,6 +13,41 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
     private readonly bool[] _yStates = new bool[Fx3uProtocol.PointCount];
     private bool _isConnected;
 
+    // ===== 物理回饋模擬 (機丙第三題虛擬機構) =====
+    private const int PhysicsTickMs = 40;
+    private const int PusherStrokeMs = 600;
+    private const int PusherRetractMs = 350;
+    private const int RotaryMoveMs = 350;
+    private const int LiftMoveMs = 450;
+    private const int VacuumMoveMs = 200;
+
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private System.Threading.Timer? _physicsTimer;
+
+    private bool _pusherExtending;
+    private long _pusherStartMs;
+    private int _pusherPartK = 2;          // 本件料件方向：2=凹槽在左、1=凹槽在右（交替）
+    private long _pusherRetractDueMs = -1;
+
+    private int _rotaryCommand = 0;        // 0 / +1 / -1
+    private long _rotaryDueMs = -1;
+
+    private bool _liftMoving;
+    private bool _liftMovingDown;
+    private long _liftDueMs = -1;
+
+    private bool _vacuumPending;
+    private bool _vacuumTarget;
+    private long _vacuumDueMs = -1;
+
+    /// <summary>是否啟用背景物理回饋模擬（預設關閉，確保既有單元測試不受影響）。</summary>
+    public bool EnablePhysicsSimulation { get; set; }
+
+    public Fx3uSimulatorClient(bool enablePhysicsSimulation = false)
+    {
+        EnablePhysicsSimulation = enablePhysicsSimulation;
+    }
+
     public bool IsConnected => _isConnected;
 
     public string ConnectionInfo => _isConnected ? "模擬模式 (Virtual FX3U)" : "未連線";
@@ -21,6 +59,11 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
         lock (_sync)
         {
             _isConnected = true;
+            if (EnablePhysicsSimulation)
+            {
+                InitializePhysicsLocked();
+                _physicsTimer = new System.Threading.Timer(_ => PhysicsTick(), null, PhysicsTickMs, PhysicsTickMs);
+            }
         }
         EmitLog("[連線] 已啟動 FX3U 模擬器模式 (9600, 7, Even, 1 虛擬通道)");
     }
@@ -34,6 +77,8 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
                 return;
             }
             _isConnected = false;
+            _physicsTimer?.Dispose();
+            _physicsTimer = null;
         }
         EmitLog("[斷線] 已關閉 FX3U 模擬器模式");
     }
@@ -68,6 +113,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
         byte[] response;
         lock (_sync)
         {
+            UpdatePhysicsLocked();
             response = Fx3uProtocol.Build16PointsResponse(_xStates);
         }
 
@@ -85,6 +131,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
         byte[] response;
         lock (_sync)
         {
+            UpdatePhysicsLocked();
             response = Fx3uProtocol.Build16PointsResponse(_yStates);
         }
 
@@ -104,13 +151,205 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
 
         lock (_sync)
         {
+            UpdatePhysicsLocked();
+            bool previous = _yStates[pointIndex];
             _yStates[pointIndex] = turnOn;
+            if (previous != turnOn)
+            {
+                OnYChangedLocked(pointIndex, turnOn);
+            }
         }
 
         EmitLog($"[TX] Force {name} {(turnOn ? "ON" : "OFF")}: {Fx3uProtocol.ToHexString(command)}");
         EmitLog($"[RX] Force {name} {(turnOn ? "ON" : "OFF")}: 06 (ACK)");
 
         return Task.FromResult(true);
+    }
+
+    // ===== 物理回饋模擬實作 (呼叫端須持有 _sync 鎖) =====
+
+    private void InitializePhysicsLocked()
+    {
+        Array.Clear(_xStates);
+        Array.Clear(_yStates);
+        _xStates[Mech03IoMap.X1_PusherBack_a0] = true;
+        _xStates[Mech03IoMap.X6_LiftTop_d0] = true;
+        _xStates[Mech03IoMap.X2_RotaryZero_b0] = true;
+        _xStates[Mech03IoMap.X17_Ems_NC] = true;
+
+        _pusherExtending = false;
+        _pusherPartK = 2;
+        _pusherRetractDueMs = -1;
+        _rotaryCommand = 0;
+        _rotaryDueMs = -1;
+        _liftMoving = false;
+        _liftDueMs = -1;
+        _vacuumPending = false;
+        _vacuumDueMs = -1;
+    }
+
+    private void PhysicsTick()
+    {
+        lock (_sync)
+        {
+            if (_isConnected)
+            {
+                UpdatePhysicsLocked();
+            }
+        }
+    }
+
+    private void OnYChangedLocked(int index, bool on)
+    {
+        if (!EnablePhysicsSimulation)
+        {
+            return;
+        }
+
+        long now = _clock.ElapsedMilliseconds;
+        switch (index)
+        {
+            case Mech03IoMap.Y0_PusherExtend_A:
+                if (on)
+                {
+                    _pusherExtending = true;
+                    _pusherStartMs = now;
+                    _pusherRetractDueMs = -1;
+                    _xStates[Mech03IoMap.X1_PusherBack_a0] = false;
+                }
+                else
+                {
+                    _pusherExtending = false;
+                    _xStates[Mech03IoMap.X0_PusherFront_a1] = false;
+                    _xStates[Mech03IoMap.X10_PartDirSensor_s1] = false;
+                    _pusherRetractDueMs = now + PusherRetractMs;
+                }
+                break;
+
+            case Mech03IoMap.Y3_RotaryPlus90_B1:
+            case Mech03IoMap.Y4_RotaryMinus90_B2:
+                bool y3 = _yStates[Mech03IoMap.Y3_RotaryPlus90_B1];
+                bool y4 = _yStates[Mech03IoMap.Y4_RotaryMinus90_B2];
+                int? command = y3 && y4 ? 0 : y3 ? 1 : y4 ? -1 : null;
+                if (command is int cmd && cmd != _rotaryCommand)
+                {
+                    _rotaryCommand = cmd;
+                    _xStates[Mech03IoMap.X2_RotaryZero_b0] = false;
+                    _xStates[Mech03IoMap.X3_RotaryPlus90_b1] = false;
+                    _xStates[Mech03IoMap.X4_RotaryMinus90_b2] = false;
+                    _rotaryDueMs = now + RotaryMoveMs;
+                }
+                break;
+
+            case Mech03IoMap.Y7_LiftMotor_R1:
+                if (on)
+                {
+                    if (!_liftMoving)
+                    {
+                        _liftMovingDown = _xStates[Mech03IoMap.X6_LiftTop_d0];
+                        _xStates[Mech03IoMap.X6_LiftTop_d0] = false;
+                        _xStates[Mech03IoMap.X7_LiftBottom_d1] = false;
+                        _liftMoving = true;
+                        _liftDueMs = now + LiftMoveMs;
+                    }
+                }
+                else
+                {
+                    // 中途斷電：停在中間位置（兩端點皆 OFF）
+                    _liftMoving = false;
+                    _liftDueMs = -1;
+                }
+                break;
+
+            case Mech03IoMap.Y5_VacuumSuction_CPlus:
+                if (on)
+                {
+                    _vacuumPending = true;
+                    _vacuumTarget = true;
+                    _vacuumDueMs = now + VacuumMoveMs;
+                }
+                else if (_vacuumPending && _vacuumTarget)
+                {
+                    _vacuumPending = false;
+                }
+                break;
+
+            case Mech03IoMap.Y6_VacuumRelease_CMinus:
+                if (on)
+                {
+                    _vacuumPending = true;
+                    _vacuumTarget = false;
+                    _vacuumDueMs = now + VacuumMoveMs;
+                }
+                else if (_vacuumPending && !_vacuumTarget)
+                {
+                    _vacuumPending = false;
+                }
+                break;
+        }
+    }
+
+    private void UpdatePhysicsLocked()
+    {
+        if (!EnablePhysicsSimulation || !_isConnected)
+        {
+            return;
+        }
+
+        long now = _clock.ElapsedMilliseconds;
+
+        // 推料缸 A：伸出行程與 s1 脈衝
+        if (_pusherExtending)
+        {
+            long t = now - _pusherStartMs;
+            bool s1;
+            if (_pusherPartK >= 2)
+            {
+                // k=2：ON(180~270) OFF(270~350) ON(350~430) OFF(430~)，每階段 >= 80ms
+                s1 = (t >= 180 && t < 270) || (t >= 350 && t < 430);
+            }
+            else
+            {
+                // k=1：ON(220~330) OFF(330~)
+                s1 = t >= 220 && t < 330;
+            }
+            _xStates[Mech03IoMap.X10_PartDirSensor_s1] = s1;
+
+            if (t >= PusherStrokeMs)
+            {
+                _xStates[Mech03IoMap.X0_PusherFront_a1] = true;
+            }
+        }
+        else if (_pusherRetractDueMs >= 0 && now >= _pusherRetractDueMs)
+        {
+            _pusherRetractDueMs = -1;
+            _xStates[Mech03IoMap.X1_PusherBack_a0] = true;
+            _pusherPartK = _pusherPartK >= 2 ? 1 : 2; // 切換下一件料件方向
+        }
+
+        // 迴轉缸 B
+        if (_rotaryDueMs >= 0 && now >= _rotaryDueMs)
+        {
+            _rotaryDueMs = -1;
+            _xStates[Mech03IoMap.X2_RotaryZero_b0] = _rotaryCommand == 0;
+            _xStates[Mech03IoMap.X3_RotaryPlus90_b1] = _rotaryCommand == 1;
+            _xStates[Mech03IoMap.X4_RotaryMinus90_b2] = _rotaryCommand == -1;
+        }
+
+        // 升降模組 D
+        if (_liftMoving && now >= _liftDueMs)
+        {
+            _liftMoving = false;
+            _liftDueMs = -1;
+            _xStates[_liftMovingDown ? Mech03IoMap.X7_LiftBottom_d1 : Mech03IoMap.X6_LiftTop_d0] = true;
+        }
+
+        // 真空吸盤 C
+        if (_vacuumPending && now >= _vacuumDueMs)
+        {
+            _vacuumPending = false;
+            _xStates[Mech03IoMap.X5_VacuumSwitch_ps1] = _vacuumTarget;
+        }
     }
 
     private void EnsureConnected()

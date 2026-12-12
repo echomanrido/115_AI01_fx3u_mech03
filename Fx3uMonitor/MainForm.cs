@@ -101,7 +101,7 @@ public partial class MainForm : Form
             }
             else
             {
-                client = new Fx3uSimulatorClient();
+                client = new Fx3uSimulatorClient(enablePhysicsSimulation: true);
             }
 
             client.RawLogEmitted += OnPlcRawLogEmitted;
