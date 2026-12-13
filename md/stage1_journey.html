@@ -1128,6 +1128,17 @@
               WS 即時同步至步序 5，呈現紅色階梯雙吸盤與銀/黃實物工件。
             </div>
           </div>
+
+          <div class="gallery-item">
+            <div class="gallery-thumb lightbox-trigger" data-src="images/result_step3_source_trace.jpg" data-title="後續擴充成果 — 程式碼即時反白追蹤 (C# / JS) + 可拖拉縮放" data-caption="3D 機台正在執行步序 10 升降排料（黃色塑膠料已排出至前方斜坡，銀色金屬料吸附於紅色雙吸盤下），下方可拖拉縮放的程式碼追蹤視窗即時藍底反白 Mech03Controller.cs 第 443 行 case MachineState.Step10_LiftDownToDrop:，並支援切換 JS · app.js 與 0.2x~3.0x 模擬速度調整。">
+              <img src="images/result_step3_source_trace.jpg" alt="後續擴充成果：C# 與 JS 程式碼即時反白追蹤視窗" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大</span>
+            </div>
+            <div class="gallery-meta">
+              <strong>④ 程式碼即時反白追蹤 (C# / JS)</strong>
+              同步反白 <code>L443 Step10_LiftDownToDrop</code>，視窗可拖拉移動縮放並支援速度調整。
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1608,6 +1619,44 @@ git push origin v1.0-plc-monitor</code></pre>
             </div>
             <figcaption class="result-caption">
               <strong>3D 虛實同動成果：</strong>透過 <code>ws://localhost:5088/ws</code>（<code>WS 已連線</code>）與實體 FX3U PLC 即時虛實同動，畫面同步追蹤至<strong>步序 5 升降馬達 R1 下降 (<code>d1</code>)</strong>，清楚呈現紅色階梯雙吸盤精準對準銀色金屬工件、後方倉匣黃色塑膠工件、左側黑色端子台、正前方不鏽鋼出料斜坡，以及左右雙側 SFC 與 X/Y 即時 HUD。
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="card">
+          <h3>🧩 階段三擴充迭代：C# / JS 程式碼即時反白追蹤、視窗拖拉縮放與模擬速度調整</h3>
+          <p style="font-size:13.8px; margin:0 0 12px;">
+            完成 3D 數位孿生與 C# 虛擬機台物理模擬後，進一步將「<strong>動作可視化</strong>」升級為「<strong>原始碼執行行即時反白教學</strong>」，並依實際操作回饋完成介面與速度最佳化。
+          </p>
+
+          <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:13.3px;">
+            <div style="font-weight:800; color:#1d4ed8; margin-bottom:6px;">💬 本階段實際下達的提示詞紀錄</div>
+            <ol style="margin:0; padding-left:20px; line-height:1.7;">
+              <li><code>程式執行時，source code執行哪一行要反白。包含C#或java script。</code></li>
+              <li><code>1. 程式碼追蹤視窗，可以拖拉放大縮小。 2. 模擬動作可以調整速度。</code>（並附圖回報 JS 步序 1 反白位置）</li>
+              <li><code>照片是結果。將結果和上面對談過程整理到網頁。</code>（附實機執行截圖）</li>
+            </ol>
+          </div>
+
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:13.2px; line-height:1.7;">
+            <strong>關鍵實作與修正摘要：</strong>
+            <ul style="margin:6px 0 0; padding-left:20px;">
+              <li><strong>C# 獨立視窗</strong>：新增 <code>Fx3uMonitor/SourceCodeTraceForm.cs</code>（含 <code>SourceCodeMapper</code> 動態搜尋行號，支援 <code>C# · Mech03Controller.cs</code> 與 <code>JS · Web3D/app.js</code> 切換、自動捲動與複製反白行），並更新 <code>Fx3uMonitor.csproj</code> 將 <code>Mech03Controller.cs</code> 複製至 <code>SourceCode\</code>。</li>
+              <li><strong>伺服器原始碼 API</strong>：於 <code>DigitalTwinServer.cs</code> 新增 <code>GET /api/source?lang=cs|js</code>，即時提供原始碼行陣列與 <code>stepLineMap</code> JSON。</li>
+              <li><strong>Web3D 浮動反白面板</strong>：於 <code>Web3D/index.html</code>、<code>style.css</code>、<code>app.js</code> 新增 <code>&lt;/&gt; 程式碼追蹤</code> 面板，支援<strong>標題列拖拉移動、右下角斜紋把手拖曳縮放、一鍵最大化/還原 (<code>⤢</code>)</strong>。</li>
+              <li><strong>截圖抓蟲修正</strong>：從使用者截圖發現 <code>case '1':</code> 誤命中 <code>buildFallbackJsMap</code> 字串表第 983 行，立即改為<strong>行首精確前綴比對</strong>，確保永遠反白真實執行區塊。</li>
+              <li><strong>模擬速度調整</strong>：<code>Fx3uSimulatorClient.cs</code> 新增 <code>SimulationSpeed</code> 倍率（<code>0.2x ~ 3.0x</code>），<code>MainForm</code> 新增 <code>模擬速度(x)</code> 數值框，<code>Web3D</code> 速度滑桿擴充至 <code>0.2x ~ 3.0x</code> 並新增 <code>0.25x / 0.5x / 1x / 2x / 3x</code> 快捷鍵。</li>
+              <li><strong>驗證結果</strong>：<code>node --check Fx3uMonitor\Web3D\app.js</code> 零錯誤，<code>dotnet build -c Release</code> <strong>0 警告 0 錯誤</strong>，<code>dotnet test -c Release --no-build</code> <strong>51 / 51 全數通過</strong>。</li>
+            </ul>
+          </div>
+
+          <figure class="result-figure">
+            <div class="result-img-wrap lightbox-trigger" data-src="images/result_step3_source_trace.jpg" data-title="擴充成果 — 3D 數位孿生 + C# 程式碼即時反白追蹤" data-caption="實測執行至步序 10 升降排料：前方斜坡已排出黃色塑膠料，紅色階梯雙吸盤正吸附銀色金屬料準備下降，上方紅燈亮起，下方可拖拉縮放的追蹤視窗即時藍底反白 Mech03Controller.cs 第 443 行 case MachineState.Step10_LiftDownToDrop:。">
+              <img src="images/result_step3_source_trace.jpg" alt="擴充成果：3D 數位孿生搭配 C# 程式碼第 443 行即時反白" loading="lazy" />
+              <span class="zoom-badge">🔍 點擊放大檢視</span>
+            </div>
+            <figcaption class="result-caption">
+              <strong>程式碼即時反白實測結果：</strong>3D 機台執行至<strong>步序 10 升降馬達 R1 下降排料</strong>（黃色塑膠料已滑落出料斜坡、銀色金屬料正吸附於紅色雙吸盤下、右上方警示燈紅燈亮起），下方可自由拖拉縮放的追蹤視窗精準以藍底 <code>▶443</code> 反白 <code>Fx3uMonitor/Automation/Mech03Controller.cs</code> 的 <code>case MachineState.Step10_LiftDownToDrop:</code>。
             </figcaption>
           </figure>
         </div>

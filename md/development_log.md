@@ -101,3 +101,25 @@
 - 建置與單元測試（註：`bin\Debug\net10.0-windows\Fx3uMonitor.exe` 由執行中程式鎖定，改以 Release 組態完整驗證）：
   - `dotnet build Fx3uMonitor.slnx -c Release`：**0 個警告、0 個錯誤**（`Web3D/` 已正確複製至輸出目錄）。
   - `dotnet test Fx3uMonitor.slnx -c Release --no-build`：**通過 51 / 失敗 0 / 總計 51（耗時 577 ms）**。
+
+---
+
+## 6. 第一階段後續擴充：總覽主頁、C#/JS 程式碼即時反白、拖拉縮放與模擬速度調整（2026-12-13）
+
+### 需求與對談摘要
+1. 新增 `README.md` 與專案總覽主網頁 `index.html`，將原本的 `vibe_coding_journey.html` 與 `vibe_coding_full_archive.html` 改名為 `md/stage1_journey.html` 與 `md/stage1_full_archive.html`（第一階段），並建立雙向導覽連結。
+2. 實作「**程式執行時，source code 執行哪一行要反白（含 C# 與 JavaScript）**」：
+   - 新增 `Fx3uMonitor/SourceCodeTraceForm.cs`（含 `SourceCodeMapper` 動態行號解析與 C#/JS 雙語言切換）及 `MainForm` 頂部「程式碼追蹤」按鈕。
+   - 更新 `Fx3uMonitor.csproj` 將 `Automation\Mech03Controller.cs` 複製至輸出目錄 `SourceCode\`。
+   - 更新 `DigitalTwinServer.cs` 新增 `GET /api/source?lang=cs|js` API 端點。
+   - 更新 `Web3D/index.html`、`style.css`、`app.js` 新增浮動 `</> 程式碼追蹤` 面板（支援 JS 與 C# 切換、自動捲動與高亮 `▶` 反白）。
+3. 依使用者回饋與截圖優化：
+   - 修正 `BuildJavaScriptStepLineMap` 與 `buildFallbackJsMap` 誤命中字串表第 983 行的問題，改用行首精確前綴比對。
+   - Web3D `#source-drawer` 新增**標題列拖拉移動、右下角把手拖曳放大縮小、一鍵最大化/還原 (`⤢`)**。
+   - `Fx3uSimulatorClient.cs` 新增 `SimulationSpeed` 倍率 (`0.2x ~ 3.0x`)、`MainForm` 新增 `模擬速度(x)` 控制項、`Web3D` 速度滑桿擴充至 `0.2x ~ 3.0x` 並新增 `0.25x / 0.5x / 1x / 2x / 3x` 快捷鍵。
+4. 將最新實測截圖複製為 `md/images/result_step3_source_trace.jpg`，並整理至 `md/stage1_journey.html` 畫廊與階段三擴充紀錄卡片。
+
+### 驗證結果
+- `node --check Fx3uMonitor\Web3D\app.js`：**0 錯誤**。
+- `dotnet build Fx3uMonitor.slnx -c Release`：**0 個警告、0 個錯誤**。
+- `dotnet test Fx3uMonitor.slnx -c Release --no-build`：**通過 51 / 失敗 0 / 總計 51**。
