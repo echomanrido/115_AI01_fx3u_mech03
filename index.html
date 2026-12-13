@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>115_AI01_fx3u_mech03｜三菱 FX3U × 機電整合丙級第三題 Vibe Coding 總覽主頁</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --green: #16a34a;
+      --green-soft: #f0fdf4;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft JhengHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.65;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--text);
+    }
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .top-links {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .top-link {
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: all 0.15s ease;
+    }
+    .top-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    .hero-kicker {
+      display: inline-block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .hero h1 {
+      margin: 0 0 12px;
+      font-size: clamp(22px, 3vw, 30px);
+      line-height: 1.35;
+      color: var(--text);
+    }
+    .hero p {
+      margin: 0 0 18px;
+      color: var(--text-muted);
+      font-size: 15.5px;
+      max-width: 860px;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .stat-label {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .stat-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 800;
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stages-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      margin-bottom: 32px;
+    }
+
+    .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .stage-card.active {
+      border-left: 5px solid var(--green);
+    }
+    .stage-card.upcoming {
+      border-left: 5px solid #cbd5e1;
+      background: #fcfdff;
+      opacity: 0.88;
+    }
+
+    .stage-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .stage-title-group h2 {
+      margin: 0 0 4px;
+      font-size: 19px;
+      color: var(--text);
+    }
+    .stage-title-group p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    .status-badge {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .status-done {
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid #bbf7d0;
+    }
+    .status-soon {
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 16px 0 20px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.16);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-dark {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .thumb-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface-soft);
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s ease;
+    }
+    .thumb-card:hover {
+      border-color: var(--accent);
+    }
+    .thumb-card img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+      background: #e2e8f0;
+    }
+    .thumb-caption {
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .thumb-sub {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 16.5px;
+    }
+    .doc-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .doc-list a {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .doc-list a:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .doc-list span {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    pre {
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      overflow-x: auto;
+      color: #0f172a;
+    }
+
+    footer {
+      margin-top: 36px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 860px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .thumb-grid, .two-col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">115_AI01_fx3u_mech03</span>
+      <span>三菱 FX3U × 機電整合丙級第三題｜專案總覽主頁</span>
+    </div>
+    <nav class="top-links">
+      <a class="top-link" href="md/stage1_journey.html">第一階段簡介版</a>
+      <a class="top-link" href="md/stage1_full_archive.html">第一階段完整 CoT 檔案庫</a>
+      <a class="top-link" href="README.md">README.md</a>
+      <a class="top-link" href="https://github.com/echomanrido/115_AI01_fx3u_mech03" target="_blank" rel="noopener">GitHub 倉庫 ↗</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-kicker">🏭 工業自動化 × AI Vibe Coding 實戰入口網站</div>
+      <h1>三菱 PLC FX3U 機台監控、機丙第三題自動控制與 Three.js 3D 數位孿生</h1>
+      <p>
+        本主頁作為整個專案的統一導覽入口，串接各個開發階段的成果網頁、實機除錯紀錄、AI 完整思考歷程 (CoT) 與技術規格文件。
+        目前已完成 <strong>第一階段</strong> 全部開發與實機驗證，後續階段將持續掛載於下方階段卡片中。
+      </p>
+      <div class="pill-row">
+        <span class="pill">💻 C# .NET 10 / WinForms / xUnit</span>
+        <span class="pill">🔌 三菱 FX3U Serial Port (9600, 7, Even, 1)</span>
+        <span class="pill">⚙️ 官方 SFC 步序 1~13 &amp; 22~25</span>
+        <span class="pill">🧊 Three.js 0.170.0 + WebSocket 虛實同動</span>
+      </div>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">目前進度</div>
+        <div class="stat-value">第 1 階段完成</div>
+        <div class="stat-sub">含 Step 1 / 2 / 3 全部實機整合</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">自動化單元測試</div>
+        <div class="stat-value" style="color: var(--green);">51 / 51 通過</div>
+        <div class="stat-sub">Release 建置 0 警告 0 錯誤</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">實機與實物迭代</div>
+        <div class="stat-value">10+ 回合</div>
+        <div class="stat-sub">涵蓋感測器脈波、SFC 與 3D 實物對齊</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">完整對話與 CoT</div>
+        <div class="stat-value">147 筆 / 53 則</div>
+        <div class="stat-sub">100% 無損保存於第一階段檔案庫</div>
+      </div>
+    </section>
+
+    <h2 class="section-title">📚 各階段網頁導覽</h2>
+    <section class="stages-grid">
+      <!-- 第一階段 -->
+      <article class="stage-card active">
+        <div class="stage-head">
+          <div class="stage-title-group">
+            <h2>第一階段：實體 FX3U PLC 監控 → 機丙第三題自動控制 → Three.js 3D 數位孿生</h2>
+            <p>從零開始以 <code>/plan</code>、<code>/grill-me</code>、<code>/swarm</code> 打造 C# 監控主程式、官方 SFC 反白視窗、模擬器物理回饋與雙模式 3D 機台。</p>
+          </div>
+          <span class="status-badge status-done">✔ 已完成（第一階段）</span>
+        </div>
+
+        <div class="btn-row">
+          <a class="btn btn-primary" href="md/stage1_journey.html">📖 開啟第一階段｜簡介簡報版 (stage1_journey.html)</a>
+          <a class="btn btn-dark" href="md/stage1_full_archive.html">🗂️ 開啟第一階段｜100% 完整對話與 CoT 檔案庫 (stage1_full_archive.html)</a>
+        </div>
+
+        <div class="thumb-grid">
+          <a class="thumb-card" href="md/stage1_journey.html#gallery">
+            <img src="md/images/result_step1_io.jpg" alt="Step 1 實體 FX3U PLC 監控" />
+            <div class="thumb-caption">
+              Step 1：實體 FX3U PLC 監控
+              <span class="thumb-sub">COM3 連線、32 點 X/Y 燈號與 16 點強制按鈕</span>
+            </div>
+          </a>
+          <a class="thumb-card" href="md/stage1_journey.html#debug-tips">
+            <img src="md/images/debug_sfc_highlight.jpg" alt="Step 2 官方 SFC 動作流程圖反白" />
+            <div class="thumb-caption">
+              Step 2：機丙第三題自動控制 &amp; SFC 反白
+              <span class="thumb-sub">對齊官方步序 1~13 / 22~25 即時反白與動作 Log</span>
+            </div>
+          </a>
+          <a class="thumb-card" href="md/stage1_journey.html#stage3">
+            <img src="md/images/result_step3_3d_twin.jpg" alt="Step 3 Three.js 3D 數位孿生" />
+            <div class="thumb-caption">
+              Step 3：Three.js 3D 數位孿生
+              <span class="thumb-sub">WebSocket 虛實同動 + 單純模擬 + 實物雙吸盤</span>
+            </div>
+          </a>
+        </div>
+      </article>
+
+      <!-- 第二階段預留 -->
+      <article class="stage-card upcoming">
+        <div class="stage-head">
+          <div class="stage-title-group">
+            <h2>第二階段：待擴充（預留階段入口）</h2>
+            <p>後續開發第二階段功能或新題組後，將直接於此處掛載 <code>md/stage2_journey.html</code> 與完整檔案庫連結。</p>
+          </div>
+          <span class="status-badge status-soon">⏳ 即將推出 (Stage 2)</span>
+        </div>
+      </article>
+
+      <!-- 第三階段預留 -->
+      <article class="stage-card upcoming">
+        <div class="stage-head">
+          <div class="stage-title-group">
+            <h2>第三階段：待擴充（預留階段入口）</h2>
+            <p>後續擴充之進階功能與成果網頁將依序連結於此，維持一致的多階段知識庫架構。</p>
+          </div>
+          <span class="status-badge status-soon">⏳ 即將推出 (Stage 3)</span>
+        </div>
+      </article>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <h3>📄 技術規格與開發文件 (md/)</h3>
+        <ul class="doc-list">
+          <li><a href="md/implementation_plan.md">implementation_plan.md <span>Step 1 實作計畫</span></a></li>
+          <li><a href="md/step2_spec.md">step2_spec.md <span>Step 2 規格與 SFC 狀態機</span></a></li>
+          <li><a href="md/step3_3d_twin.md">step3_3d_twin.md <span>Step 3 3D 數位孿生與 WebSocket 協定</span></a></li>
+          <li><a href="md/development_log.md">development_log.md <span>完整開發與測試過程紀錄</span></a></li>
+          <li><a href="md/walkthrough.md">walkthrough.md <span>系統完工導覽與操作說明</span></a></li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <h3>⚡ 快速啟動與測試指令</h3>
+        <p style="margin:0 0 10px; font-size:13.5px; color:var(--text-muted);">
+          於專案根目錄執行以下指令即可建置、執行全部單元測試或啟動監控程式：
+        </p>
+        <pre># 建置解決方案 (Release)
+dotnet build Fx3uMonitor.slnx -c Release
+
+# 執行全部 51 項 xUnit 單元測試
+dotnet test Fx3uMonitor.slnx -c Release --no-build
+
+# 啟動 WinForms 主程式（含模擬器物理回饋 &amp; 3D 數位孿生）
+dotnet run --project Fx3uMonitor\Fx3uMonitor.csproj</pre>
+      </div>
+    </section>
+
+    <footer>
+      115_AI01_fx3u_mech03 · 三菱 PLC FX3U × 機電整合丙級第三題 · Vibe Coding 專案總覽主頁
+    </footer>
+  </main>
+</body>
+</html>
