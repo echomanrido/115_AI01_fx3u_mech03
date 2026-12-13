@@ -272,6 +272,13 @@ public sealed class DigitalTwinServer : IDisposable
                 return;
             }
 
+            // 2.5. 原始碼反白追蹤查詢路由：GET /api/source?lang=cs|js
+            if (normalizedPath.Equals("/api/source", StringComparison.OrdinalIgnoreCase))
+            {
+                await HandleApiSourceAsync(context, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             // 3. 靜態檔案路由：GET /, /index.html, /style.css, /app.js, /mech03_scene.js ...
             await HandleStaticFileAsync(context, rawPath, cancellationToken).ConfigureAwait(false);
         }
@@ -303,6 +310,55 @@ public sealed class DigitalTwinServer : IDisposable
             payload = _latestStateUtf8;
         }
 
+        response.StatusCode = (int)HttpStatusCode.OK;
+        response.ContentType = "application/json; charset=utf-8";
+        response.ContentLength64 = payload.Length;
+        await response.OutputStream.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
+        response.Close();
+    }
+
+    private async Task HandleApiSourceAsync(HttpListenerContext context, CancellationToken cancellationToken)
+    {
+        HttpListenerResponse response = context.Response;
+        response.Headers["Access-Control-Allow-Origin"] = "*";
+        response.Headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+        response.Headers["Access-Control-Allow-Headers"] = "Content-Type";
+        response.Headers["Cache-Control"] = "no-store";
+
+        if (context.Request.HttpMethod.Equals("OPTIONS", StringComparison.OrdinalIgnoreCase))
+        {
+            response.StatusCode = (int)HttpStatusCode.NoContent;
+            response.Close();
+            return;
+        }
+
+        string lang = (context.Request.QueryString["lang"] ?? "cs").Trim().ToLowerInvariant();
+        bool isJs = lang is "js" or "javascript";
+
+        string? filePath = isJs
+            ? SourceCodeMapper.ResolveJavaScriptAppPath()
+            : SourceCodeMapper.ResolveCSharpControllerPath();
+
+        if (filePath is null || !File.Exists(filePath))
+        {
+            TrySendTextResponse(response, HttpStatusCode.NotFound, $"找不到原始碼檔案 ({lang})。");
+            return;
+        }
+
+        string[] lines = await File.ReadAllLinesAsync(filePath, cancellationToken).ConfigureAwait(false);
+        Dictionary<string, int> stepLineMap = isJs
+            ? SourceCodeMapper.BuildJavaScriptStepLineMap(lines)
+            : SourceCodeMapper.BuildCSharpStepLineMap(lines);
+
+        var dto = new
+        {
+            lang = isJs ? "js" : "cs",
+            fileName = isJs ? "Fx3uMonitor/Web3D/app.js" : "Fx3uMonitor/Automation/Mech03Controller.cs",
+            lines,
+            stepLineMap
+        };
+
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(dto, DigitalTwinStateDto.SerializerOptions);
         response.StatusCode = (int)HttpStatusCode.OK;
         response.ContentType = "application/json; charset=utf-8";
         response.ContentLength64 = payload.Length;

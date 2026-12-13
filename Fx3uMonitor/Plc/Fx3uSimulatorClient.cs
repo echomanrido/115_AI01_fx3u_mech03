@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Fx3uMonitor.Automation;
 
 namespace Fx3uMonitor.Plc;
@@ -40,8 +40,19 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
     private bool _vacuumTarget;
     private long _vacuumDueMs = -1;
 
+    private double _simulationSpeed = 1.0;
+
     /// <summary>是否啟用背景物理回饋模擬（預設關閉，確保既有單元測試不受影響）。</summary>
     public bool EnablePhysicsSimulation { get; set; }
+
+    /// <summary>模擬動作速度倍率（0.2x ~ 3.0x，預設 1.0x）。</summary>
+    public double SimulationSpeed
+    {
+        get => _simulationSpeed;
+        set => _simulationSpeed = Math.Clamp(value, 0.2, 3.0);
+    }
+
+    private int ScaledMs(int baseMs) => Math.Max(40, (int)Math.Round(baseMs / _simulationSpeed));
 
     public Fx3uSimulatorClient(bool enablePhysicsSimulation = false)
     {
@@ -222,7 +233,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
                     _pusherExtending = false;
                     _xStates[Mech03IoMap.X0_PusherFront_a1] = false;
                     _xStates[Mech03IoMap.X10_PartDirSensor_s1] = false;
-                    _pusherRetractDueMs = now + PusherRetractMs;
+                    _pusherRetractDueMs = now + ScaledMs(PusherRetractMs);
                 }
                 break;
 
@@ -237,7 +248,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
                     _xStates[Mech03IoMap.X2_RotaryZero_b0] = false;
                     _xStates[Mech03IoMap.X3_RotaryPlus90_b1] = false;
                     _xStates[Mech03IoMap.X4_RotaryMinus90_b2] = false;
-                    _rotaryDueMs = now + RotaryMoveMs;
+                    _rotaryDueMs = now + ScaledMs(RotaryMoveMs);
                 }
                 break;
 
@@ -250,7 +261,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
                         _xStates[Mech03IoMap.X6_LiftTop_d0] = false;
                         _xStates[Mech03IoMap.X7_LiftBottom_d1] = false;
                         _liftMoving = true;
-                        _liftDueMs = now + LiftMoveMs;
+                        _liftDueMs = now + ScaledMs(LiftMoveMs);
                     }
                 }
                 else
@@ -266,7 +277,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
                 {
                     _vacuumPending = true;
                     _vacuumTarget = true;
-                    _vacuumDueMs = now + VacuumMoveMs;
+                    _vacuumDueMs = now + ScaledMs(VacuumMoveMs);
                 }
                 else if (_vacuumPending && _vacuumTarget)
                 {
@@ -279,7 +290,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
                 {
                     _vacuumPending = true;
                     _vacuumTarget = false;
-                    _vacuumDueMs = now + VacuumMoveMs;
+                    _vacuumDueMs = now + ScaledMs(VacuumMoveMs);
                 }
                 else if (_vacuumPending && !_vacuumTarget)
                 {
@@ -298,10 +309,10 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
 
         long now = _clock.ElapsedMilliseconds;
 
-        // 推料缸 A：伸出行程與 s1 脈衝
+        // 推料缸 A：伸出行程與 s1 脈衝（依模擬速度倍率縮放）
         if (_pusherExtending)
         {
-            long t = now - _pusherStartMs;
+            double t = (now - _pusherStartMs) * _simulationSpeed;
             bool s1;
             if (_pusherPartK >= 2)
             {

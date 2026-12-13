@@ -54,6 +54,11 @@
       <button class="cam-btn" type="button" data-cam="chute">排料區</button>
       <button class="cam-btn" type="button" data-cam="reset" title="重置視角">重置</button>
     </div>
+
+    <!-- 程式碼即時反白追蹤開關 -->
+    <button id="btn-toggle-source" class="mode-btn source-toggle-btn" type="button" title="顯示/隱藏 C# 與 JavaScript 程式碼即時反白視窗">
+      <span>&lt;/&gt;</span> 程式碼追蹤
+    </button>
   </header>
 
   <!-- 左側 HUD：SFC 步序與 X/Y 燈號監控 -->
@@ -191,8 +196,15 @@
           </div>
           <div class="speed-row">
             <label for="sim-speed">模擬速度</label>
-            <input id="sim-speed" type="range" min="0.5" max="2.5" step="0.25" value="1.0" />
+            <input id="sim-speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0" />
             <span id="sim-speed-val">1.0x</span>
+          </div>
+          <div class="speed-presets">
+            <button class="speed-chip" type="button" data-speed="0.25">0.25x</button>
+            <button class="speed-chip" type="button" data-speed="0.5">0.5x</button>
+            <button class="speed-chip active" type="button" data-speed="1">1x</button>
+            <button class="speed-chip" type="button" data-speed="2">2x</button>
+            <button class="speed-chip" type="button" data-speed="3">3x</button>
           </div>
         </section>
 
@@ -232,6 +244,24 @@
       </div>
     </div>
   </aside>
+
+  <!-- 底部浮動程式碼即時反白追蹤面板 (JS / C#) — 可拖拉移動與縮放 -->
+  <section id="source-drawer" class="source-drawer hidden" aria-label="程式碼即時反白追蹤">
+    <div id="source-drawer-header" class="source-drawer-header" title="按住拖曳移動視窗">
+      <div class="source-tabs">
+        <button id="btn-src-js" class="src-tab active" type="button">JS · app.js</button>
+        <button id="btn-src-cs" class="src-tab" type="button">C# · Mech03Controller.cs</button>
+      </div>
+      <div id="source-status" class="source-status">等待執行步序…</div>
+      <div class="source-actions">
+        <label class="src-autoscroll"><input id="chk-src-autoscroll" type="checkbox" checked /> 自動捲動</label>
+        <button id="btn-src-max" class="collapse-btn" type="button" title="放大/還原視窗">⤢</button>
+        <button id="btn-close-source" class="collapse-btn" type="button" title="關閉程式碼視窗">×</button>
+      </div>
+    </div>
+    <div id="source-code-body" class="source-code-body"></div>
+    <div id="source-resize-handle" class="source-resize-handle" title="拖曳調整視窗大小"></div>
+  </section>
 
   <!-- 底部操作提示列 -->
   <footer class="bottom-bar">

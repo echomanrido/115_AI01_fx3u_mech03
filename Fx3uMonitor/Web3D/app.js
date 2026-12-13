@@ -920,12 +920,259 @@ function bootstrap() {
   // 初始化模擬器與連線客戶端
   const sim = new StandaloneSimulator(scene);
 
+  // ===== 程式碼即時反白追蹤器 (JS / C#) =====
+  const elSrcToggleBtn = document.getElementById('btn-toggle-source');
+  const elSrcDrawer = document.getElementById('source-drawer');
+  const elSrcBtnJs = document.getElementById('btn-src-js');
+  const elSrcBtnCs = document.getElementById('btn-src-cs');
+  const elSrcStatus = document.getElementById('source-status');
+  const elSrcBody = document.getElementById('source-code-body');
+  const elSrcAutoScroll = document.getElementById('chk-src-autoscroll');
+  const elSrcClose = document.getElementById('btn-close-source');
+
+  const sourceTracer = {
+    open: false,
+    lang: 'js', // 'js' | 'cs'
+    cache: { js: null, cs: null },
+    lineEls: [],
+    activeIdx: -1,
+    lastStep: 'INIT',
+    lastMsg: '',
+
+    async load(lang) {
+      if (this.cache[lang]) return this.cache[lang];
+      try {
+        const res = await fetch(`/api/source?lang=${lang}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          this.cache[lang] = data;
+          return data;
+        }
+      } catch {
+        // 離線或未啟動 C# API 時的 JS 回退：直接抓取 /app.js
+      }
+
+      if (lang === 'js') {
+        try {
+          const res = await fetch('app.js', { cache: 'no-store' });
+          if (res.ok) {
+            const text = await res.text();
+            const lines = text.split(/\r?\n/);
+            const map = this.buildFallbackJsMap(lines);
+            const data = { lang: 'js', fileName: 'Fx3uMonitor/Web3D/app.js', lines, stepLineMap: map };
+            this.cache.js = data;
+            return data;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      return {
+        lang,
+        fileName: lang === 'cs' ? 'Mech03Controller.cs (無法連線 C# /api/source)' : 'app.js (無法載入)',
+        lines: [`// 無法載入 ${lang.toUpperCase()} 原始碼，請透過 Fx3uMonitor 本機伺服器 (http://localhost:5088/) 開啟此頁面。`],
+        stepLineMap: {},
+      };
+    },
+
+    buildFallbackJsMap(lines) {
+      const map = {};
+      const markers = {
+        INIT: ["this.stepCode = 'INIT';"],
+        1: ["case '1':", "this.stepCode = '1';"],
+        2: ["case '2':"],
+        3: ["case '3':"],
+        4: ["case '4':"],
+        "4'": ['case "4\'":'],
+        5: ["case '5':"],
+        '5#': ["case '5#':", "if (this.stepCode === '5#')"],
+        6: ["case '6':"],
+        7: ["case '7':"],
+        8: ["case '8':"],
+        9: ["case '9':"],
+        10: ["case '10':"],
+        '10#': ["case '10#':", "else if (this.stepCode === '10#')"],
+        11: ["case '11':"],
+        12: ["case '12':"],
+        13: ["case '13':"],
+        22: ['toggleEms()'],
+        23: ["case '23':"],
+        24: ["case '24':"],
+        25: ["case '25':"],
+      };
+      for (const [step, prefixes] of Object.entries(markers)) {
+        for (const prefix of prefixes) {
+          const idx = lines.findIndex((l) => l.trimStart().startsWith(prefix));
+          if (idx >= 0) {
+            map[step] = idx + 1;
+            break;
+          }
+        }
+      }
+      return map;
+    },
+
+    async renderLang(lang) {
+      this.lang = lang;
+      elSrcBtnJs.classList.toggle('active', lang === 'js');
+      elSrcBtnCs.classList.toggle('active', lang === 'cs');
+
+      const data = await this.load(lang);
+      const frag = document.createDocumentFragment();
+      this.lineEls = [];
+      this.activeIdx = -1;
+
+      data.lines.forEach((raw, i) => {
+        const row = document.createElement('div');
+        row.className = 'src-line';
+        const ln = document.createElement('span');
+        ln.className = 'src-ln';
+        ln.textContent = String(i + 1);
+        const code = document.createElement('span');
+        code.className = 'src-code';
+        code.textContent = raw;
+        row.appendChild(ln);
+        row.appendChild(code);
+        frag.appendChild(row);
+        this.lineEls.push(row);
+      });
+
+      elSrcBody.innerHTML = '';
+      elSrcBody.appendChild(frag);
+      this.applyHighlight(this.lastStep, this.lastMsg, true);
+    },
+
+    applyHighlight(stepCode, statusMsg, force = false) {
+      this.lastStep = stepCode || 'INIT';
+      this.lastMsg = statusMsg || '';
+      if (!this.open) return;
+
+      const data = this.cache[this.lang];
+      if (!data || !this.lineEls.length) return;
+
+      const lineNo = data.stepLineMap?.[this.lastStep];
+      const nextIdx = typeof lineNo === 'number' && lineNo >= 1 && lineNo <= this.lineEls.length
+        ? lineNo - 1
+        : -1;
+
+      if (!force && nextIdx === this.activeIdx) {
+        return;
+      }
+
+      const activeClass = this.lang === 'cs' ? 'active-cs' : 'active-js';
+      if (this.activeIdx >= 0 && this.lineEls[this.activeIdx]) {
+        const prevRow = this.lineEls[this.activeIdx];
+        prevRow.classList.remove('active-cs', 'active-js');
+        prevRow.firstChild.textContent = String(this.activeIdx + 1);
+      }
+
+      this.activeIdx = nextIdx;
+      if (nextIdx >= 0 && this.lineEls[nextIdx]) {
+        const row = this.lineEls[nextIdx];
+        row.classList.add(activeClass);
+        row.firstChild.textContent = `▶${nextIdx + 1}`;
+        elSrcStatus.textContent = `▶ ${data.fileName}  |  步序 ${this.lastStep}  |  L${nextIdx + 1}`;
+        if (elSrcAutoScroll.checked) {
+          row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      } else {
+        elSrcStatus.textContent = `${data.fileName}  |  步序 ${this.lastStep}`;
+      }
+    },
+
+    async toggle(forceOpen) {
+      const target = typeof forceOpen === 'boolean' ? forceOpen : !this.open;
+      this.open = target;
+      elSrcDrawer.classList.toggle('hidden', !target);
+      elSrcToggleBtn.classList.toggle('active', target);
+      if (target) {
+        if (!this.lineEls.length) {
+          await this.renderLang(appMode === 'live' ? 'cs' : 'js');
+        } else {
+          this.applyHighlight(this.lastStep, this.lastMsg, true);
+        }
+      }
+    },
+  };
+
+  elSrcToggleBtn.addEventListener('click', () => sourceTracer.toggle());
+  elSrcClose.addEventListener('click', () => sourceTracer.toggle(false));
+  elSrcBtnJs.addEventListener('click', () => sourceTracer.renderLang('js'));
+  elSrcBtnCs.addEventListener('click', () => sourceTracer.renderLang('cs'));
+
+  // ===== 程式碼視窗：拖拉移動 / 拖曳放大縮小 / 最大化還原 =====
+  const elSrcHeader = document.getElementById('source-drawer-header');
+  const elSrcResize = document.getElementById('source-resize-handle');
+  const elSrcMaxBtn = document.getElementById('btn-src-max');
+  let srcMaximized = false;
+
+  elSrcMaxBtn.addEventListener('click', () => {
+    srcMaximized = !srcMaximized;
+    elSrcDrawer.classList.toggle('maximized', srcMaximized);
+    elSrcMaxBtn.textContent = srcMaximized ? '❐' : '⤢';
+  });
+
+  // 拖拉標題列移動視窗
+  let dragState = null;
+  elSrcHeader.addEventListener('pointerdown', (e) => {
+    if (srcMaximized || e.target.closest('button, input, label')) return;
+    const rect = elSrcDrawer.getBoundingClientRect();
+    elSrcDrawer.style.left = `${rect.left}px`;
+    elSrcDrawer.style.top = `${rect.top}px`;
+    elSrcDrawer.style.width = `${rect.width}px`;
+    elSrcDrawer.style.height = `${rect.height}px`;
+    elSrcDrawer.style.bottom = 'auto';
+    elSrcDrawer.style.right = 'auto';
+    elSrcDrawer.style.transform = 'none';
+    dragState = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+    elSrcHeader.setPointerCapture(e.pointerId);
+  });
+  elSrcHeader.addEventListener('pointermove', (e) => {
+    if (!dragState) return;
+    const maxLeft = Math.max(0, window.innerWidth - 120);
+    const maxTop = Math.max(0, window.innerHeight - 60);
+    const nextLeft = Math.min(Math.max(0, e.clientX - dragState.dx), maxLeft);
+    const nextTop = Math.min(Math.max(0, e.clientY - dragState.dy), maxTop);
+    elSrcDrawer.style.left = `${nextLeft}px`;
+    elSrcDrawer.style.top = `${nextTop}px`;
+  });
+  elSrcHeader.addEventListener('pointerup', () => { dragState = null; });
+  elSrcHeader.addEventListener('pointercancel', () => { dragState = null; });
+
+  // 拖曳右下角把手放大縮小
+  let resizeState = null;
+  elSrcResize.addEventListener('pointerdown', (e) => {
+    if (srcMaximized) return;
+    e.stopPropagation();
+    const rect = elSrcDrawer.getBoundingClientRect();
+    elSrcDrawer.style.left = `${rect.left}px`;
+    elSrcDrawer.style.top = `${rect.top}px`;
+    elSrcDrawer.style.width = `${rect.width}px`;
+    elSrcDrawer.style.height = `${rect.height}px`;
+    elSrcDrawer.style.bottom = 'auto';
+    elSrcDrawer.style.right = 'auto';
+    elSrcDrawer.style.transform = 'none';
+    resizeState = { startX: e.clientX, startY: e.clientY, startW: rect.width, startH: rect.height };
+    elSrcResize.setPointerCapture(e.pointerId);
+  });
+  elSrcResize.addEventListener('pointermove', (e) => {
+    if (!resizeState) return;
+    const w = Math.max(360, Math.min(window.innerWidth - 16, resizeState.startW + (e.clientX - resizeState.startX)));
+    const h = Math.max(160, Math.min(window.innerHeight - 40, resizeState.startH + (e.clientY - resizeState.startY)));
+    elSrcDrawer.style.width = `${w}px`;
+    elSrcDrawer.style.height = `${h}px`;
+  });
+  elSrcResize.addEventListener('pointerup', () => { resizeState = null; });
+  elSrcResize.addEventListener('pointercancel', () => { resizeState = null; });
+
   function renderHudFromDto(dto) {
     if (!dto) return;
     const step = dto.sfcStepCode || 'INIT';
     elStepCode.textContent = step;
     elStateName.textContent = dto.stateName || '—';
     elStatusMsg.textContent = dto.statusMessage || '';
+    sourceTracer.applyHighlight(step, dto.statusMessage || '');
 
     elOriginTag.textContent = dto.isAtOrigin ? '機械原點' : '非原點';
     elOriginTag.className = `tag ${dto.isAtOrigin ? 'tag-ok' : 'tag-warn'}`;
@@ -1120,12 +1367,22 @@ function bootstrap() {
   btnContinue.addEventListener('click', () => sim.continueTuning());
   btnEms.addEventListener('click', () => sim.toggleEms());
 
-  // 模擬速度滑桿
+  // 模擬速度滑桿與快捷鍵
   const speedInput = document.getElementById('sim-speed');
   const speedVal = document.getElementById('sim-speed-val');
-  speedInput.addEventListener('input', () => {
-    sim.speed = parseFloat(speedInput.value) || 1.0;
-    speedVal.textContent = `${sim.speed.toFixed(2).replace(/\.00$/, '.0')}x`;
+  const speedChips = Array.from(document.querySelectorAll('.speed-chip'));
+  const applySimSpeed = (val) => {
+    const clamped = Math.max(0.2, Math.min(3.0, Number(val) || 1.0));
+    sim.speed = clamped;
+    speedInput.value = String(clamped);
+    speedVal.textContent = `${clamped.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}x`;
+    speedChips.forEach((c) => {
+      c.classList.toggle('active', Math.abs(parseFloat(c.dataset.speed) - clamped) < 0.03);
+    });
+  };
+  speedInput.addEventListener('input', () => applySimSpeed(speedInput.value));
+  speedChips.forEach((chip) => {
+    chip.addEventListener('click', () => applySimSpeed(chip.dataset.speed));
   });
 
   // 手動單動按鈕

@@ -21,6 +21,7 @@ public partial class MainForm : Form
     private bool _softStartResetPendingPulse;
     private MachineState? _lastLoggedAutoState;
     private WorkflowMonitorForm? _workflowForm;
+    private SourceCodeTraceForm? _sourceTraceForm;
     private Mech03Snapshot? _lastAutoSnapshot;
     private PanelInputs _lastPanelInputs;
 
@@ -101,7 +102,11 @@ public partial class MainForm : Form
             }
             else
             {
-                client = new Fx3uSimulatorClient(enablePhysicsSimulation: true);
+                var simClient = new Fx3uSimulatorClient(enablePhysicsSimulation: true)
+                {
+                    SimulationSpeed = (double)nudSimSpeed.Value
+                };
+                client = simClient;
             }
 
             client.RawLogEmitted += OnPlcRawLogEmitted;
@@ -268,6 +273,39 @@ public partial class MainForm : Form
         {
             _workflowForm.UpdateProgress(_autoControlEnabled, _lastPanelInputs, _lastAutoSnapshot, (bool[])_currentXStates.Clone(), (bool[])_currentYStates.Clone());
         }
+
+        if (_sourceTraceForm is { IsDisposed: false })
+        {
+            string stepCode = _autoControlEnabled && _lastAutoSnapshot is not null
+                ? _lastAutoSnapshot.SfcStepCode
+                : "INIT";
+            string? msg = _autoControlEnabled ? _lastAutoSnapshot?.StatusMessage : "尚未啟動自動控制";
+            _sourceTraceForm.UpdateStep(stepCode, msg);
+        }
+    }
+
+    private void BtnOpenSourceWindow_Click(object? sender, EventArgs e)
+    {
+        if (_sourceTraceForm is null || _sourceTraceForm.IsDisposed)
+        {
+            _sourceTraceForm = new SourceCodeTraceForm();
+            _sourceTraceForm.Show(this);
+        }
+        else
+        {
+            if (_sourceTraceForm.WindowState == FormWindowState.Minimized)
+            {
+                _sourceTraceForm.WindowState = FormWindowState.Normal;
+            }
+            _sourceTraceForm.BringToFront();
+            _sourceTraceForm.Focus();
+        }
+
+        string stepCode = _autoControlEnabled && _lastAutoSnapshot is not null
+            ? _lastAutoSnapshot.SfcStepCode
+            : "INIT";
+        string? msg = _autoControlEnabled ? _lastAutoSnapshot?.StatusMessage : "尚未啟動自動控制";
+        _sourceTraceForm.UpdateStep(stepCode, msg);
     }
 
     // ===== Step 3 3D 數位孿生伺服器整合 =====
@@ -689,6 +727,15 @@ public partial class MainForm : Form
     private void NudPollInterval_ValueChanged(object? sender, EventArgs e)
     {
         pollTimer.Interval = (int)nudPollInterval.Value;
+    }
+
+    private void NudSimSpeed_ValueChanged(object? sender, EventArgs e)
+    {
+        if (_plcClient is Fx3uSimulatorClient simClient)
+        {
+            simClient.SimulationSpeed = (double)nudSimSpeed.Value;
+            AppendLog($"[模擬速度] 已調整為 {simClient.SimulationSpeed:0.0}x");
+        }
     }
 
     private async void BtnReadOnce_Click(object? sender, EventArgs e)

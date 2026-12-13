@@ -18,12 +18,15 @@ partial class MainForm
     private ComboBox cboPorts = null!;
     private Button btnRefreshPorts = null!;
     private Label lblSerialParams = null!;
+    private Label lblSimSpeed = null!;
+    private NumericUpDown nudSimSpeed = null!;
     private Button btnConnect = null!;
     private CheckBox chkAutoPoll = null!;
     private Label lblPollInterval = null!;
     private NumericUpDown nudPollInterval = null!;
     private Button btnReadOnce = null!;
     private Button btnOpenDigitalTwin = null!;
+    private Button btnOpenSourceWindow = null!;
     private Button btnOpenWorkflowWindow = null!;
     private Label lblConnectionStatus = null!;
 
@@ -188,13 +191,35 @@ partial class MainForm
 
         lblSerialParams = new Label
         {
-            Text = "固定參數: 9600, 7, Even, 1",
+            Text = "9600, 7, Even, 1",
             AutoSize = true,
-            Margin = new Padding(0, 5, 0, 0),
+            Margin = new Padding(0, 5, 14, 0),
             ForeColor = Color.FromArgb(71, 85, 105)
         };
 
-        row1Flow.Controls.AddRange([rdoSerialMode, rdoSimulatorMode, lblPort, cboPorts, btnRefreshPorts, lblSerialParams]);
+        lblSimSpeed = new Label
+        {
+            Text = "模擬速度(x):",
+            AutoSize = true,
+            Margin = new Padding(0, 5, 4, 0),
+            ForeColor = Color.FromArgb(37, 99, 235),
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold)
+        };
+
+        nudSimSpeed = new NumericUpDown
+        {
+            Width = 60,
+            DecimalPlaces = 1,
+            Increment = 0.2M,
+            Minimum = 0.2M,
+            Maximum = 3.0M,
+            Value = 1.0M,
+            Margin = new Padding(0, 1, 0, 0)
+        };
+        nudSimSpeed.ValueChanged += NudSimSpeed_ValueChanged;
+        toolTip.SetToolTip(nudSimSpeed, "調整 C# 虛擬機台模擬動作速度倍率（0.2x ~ 3.0x）");
+
+        row1Flow.Controls.AddRange([rdoSerialMode, rdoSimulatorMode, lblPort, cboPorts, btnRefreshPorts, lblSerialParams, lblSimSpeed, nudSimSpeed]);
 
         btnConnect = new Button
         {
@@ -271,6 +296,21 @@ partial class MainForm
         btnOpenDigitalTwin.Click += BtnOpenDigitalTwin_Click;
         toolTip.SetToolTip(btnOpenDigitalTwin, "啟動本機 3D 數位孿生伺服器並以瀏覽器開啟 http://localhost:5088/");
 
+        btnOpenSourceWindow = new Button
+        {
+            Text = "程式碼追蹤",
+            Size = new Size(102, 26),
+            Margin = new Padding(0, 0, 12, 0),
+            BackColor = Color.FromArgb(67, 56, 202),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOpenSourceWindow.FlatAppearance.BorderSize = 0;
+        btnOpenSourceWindow.Click += BtnOpenSourceWindow_Click;
+        toolTip.SetToolTip(btnOpenSourceWindow, "開啟 C# (Mech03Controller.cs) / JS (Web3D/app.js) 即時程式碼反白追蹤視窗");
+
         lblConnectionStatus = new Label
         {
             Text = "狀態：尚未連線",
@@ -280,7 +320,7 @@ partial class MainForm
             Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
         };
 
-        row2Flow.Controls.AddRange([chkAutoPoll, lblPollInterval, nudPollInterval, btnReadOnce, btnOpenDigitalTwin, lblConnectionStatus]);
+        row2Flow.Controls.AddRange([chkAutoPoll, lblPollInterval, nudPollInterval, btnReadOnce, btnOpenDigitalTwin, btnOpenSourceWindow, lblConnectionStatus]);
 
         btnOpenWorkflowWindow = new Button
         {
