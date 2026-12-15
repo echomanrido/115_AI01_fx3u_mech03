@@ -6,11 +6,12 @@
 
 ## 🌐 專案入口與各階段網頁
 
-> 建議直接以瀏覽器開啟根目錄主頁 **[index.html](index.html)**，即可統一導覽各個開發階段的網頁與文件。
+- **線上展示網站（GitHub Pages）**：https://echomanrido.github.io/115_AI01_fx3u_mech03/
+- **本機入口**：直接以瀏覽器開啟根目錄主頁 **[index.html](index.html)**，即可統一導覽各個開發階段的網頁與文件。
 
 | 階段 | 狀態 | 簡介簡報版（含流程圖、Prompt、Debug 技巧與截圖） | 100% 完整對話與 CoT 檔案庫 |
 | --- | --- | --- | --- |
-| **第一階段**：FX3U 監控 → 機丙第三題自動控制 → 3D 數位孿生 | ✔ 已完成 | [md/stage1_journey.html](md/stage1_journey.html) | [md/stage1_full_archive.html](md/stage1_full_archive.html) |
+| **第一階段**：FX3U 監控 → 機丙第三題自動控制 → 3D 數位孿生 | ✔ 已完成 | [md/stage1_journey.html](md/stage1_journey.html)（[線上版](https://echomanrido.github.io/115_AI01_fx3u_mech03/md/stage1_journey.html)） | [md/stage1_full_archive.html](md/stage1_full_archive.html)（[線上版](https://echomanrido.github.io/115_AI01_fx3u_mech03/md/stage1_full_archive.html)） |
 | **第二階段**：預留擴充 | ⏳ 待新增 | — | — |
 | **第三階段**：預留擴充 | ⏳ 待新增 | — | — |
 
