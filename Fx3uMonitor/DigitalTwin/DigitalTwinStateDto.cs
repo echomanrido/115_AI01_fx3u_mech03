@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Fx3uMonitor.Automation;
 using Fx3uMonitor.Plc;
 
 namespace Fx3uMonitor.DigitalTwin;
@@ -62,6 +63,24 @@ public sealed class DigitalTwinStateDto
     [JsonPropertyName("isAtOrigin")]
     public bool IsAtOrigin { get; set; }
 
+    [JsonPropertyName("visionEnabled")]
+    public bool VisionEnabled { get; set; }
+
+    [JsonPropertyName("visionLabel")]
+    public string VisionLabel { get; set; } = "NULL";
+
+    [JsonPropertyName("visionConfidence")]
+    public double VisionConfidence { get; set; }
+
+    [JsonPropertyName("visionFeedSeq")]
+    public int VisionFeedSeq { get; set; }
+
+    [JsonPropertyName("visionFeedMaterial")]
+    public string? VisionFeedMaterial { get; set; }
+
+    [JsonPropertyName("visionFeedNotchSide")]
+    public string? VisionFeedNotchSide { get; set; }
+
     /// <summary>
     /// 建立預設初始狀態（確保 X/Y 陣列長度固定為 16）。
     /// </summary>
@@ -81,7 +100,13 @@ public sealed class DigitalTwinStateDto
         TargetCycles = 1,
         DirectionPulseK = 0,
         PickDirectionPlus90 = null,
-        IsAtOrigin = false
+        IsAtOrigin = false,
+        VisionEnabled = false,
+        VisionLabel = "NULL",
+        VisionConfidence = 0,
+        VisionFeedSeq = 0,
+        VisionFeedMaterial = null,
+        VisionFeedNotchSide = null
     };
 
     /// <summary>
@@ -99,4 +124,68 @@ public sealed class DigitalTwinStateDto
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, SerializerOptions);
+
+    /// <summary>
+    /// 正規化 Teachable Machine 視覺分類標籤（Yellow / Silver / NULL）。
+    /// </summary>
+    public static string NormalizeVisionLabel(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return "NULL";
+        }
+
+        string trimmed = label.Trim();
+        if (trimmed.Equals("Yellow", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Yellow";
+        }
+        if (trimmed.Equals("Silver", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Silver";
+        }
+        return "NULL";
+    }
+
+    /// <summary>
+    /// 依據視覺辨識結果覆寫三色警示燈輸出：
+    /// Yellow -> 亮黃燈 (Y16)；Silver -> 亮紅燈 (Y15)；NULL -> 不亮燈。
+    /// </summary>
+    public static void ApplyVisionLampOverride(bool[] yStates, string? label)
+    {
+        ArgumentNullException.ThrowIfNull(yStates);
+        if (yStates.Length < Fx3uProtocol.PointCount)
+        {
+            throw new ArgumentException($"Y 狀態陣列長度至少須為 {Fx3uProtocol.PointCount}。", nameof(yStates));
+        }
+
+        string normalized = NormalizeVisionLabel(label);
+        yStates[Mech03IoMap.Y15_RedLamp_RL] = normalized == "Silver";
+        yStates[Mech03IoMap.Y16_YellowLamp_YL] = normalized == "Yellow";
+        yStates[Mech03IoMap.Y17_GreenLamp_GL] = false;
+    }
+}
+
+/// <summary>
+/// 前端 Teachable Machine 視覺辨識傳送至後端之指令 DTO。
+/// </summary>
+public sealed class VisionCommandDto
+{
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+
+    [JsonPropertyName("label")]
+    public string Label { get; set; } = "NULL";
+
+    [JsonPropertyName("confidence")]
+    public double Confidence { get; set; }
+
+    [JsonPropertyName("addWorkpiece")]
+    public bool AddWorkpiece { get; set; }
+
+    [JsonPropertyName("material")]
+    public string? Material { get; set; }
+
+    [JsonPropertyName("notchSide")]
+    public string? NotchSide { get; set; }
 }

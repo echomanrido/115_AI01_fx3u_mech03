@@ -104,6 +104,7 @@ class StandaloneSimulator {
 
     // 預設填滿 4 顆交替方向與銀/黃交替材質料件
     this.materialMode = 'mixed'; // 'metal' | 'plastic' | 'mixed'
+    this.visionOverride = null;  // null | 'Yellow' | 'Silver' | 'NULL'
     this.fillRandomMagazine(true);
     this._syncIoFromPhysics(0);
   }
@@ -137,6 +138,11 @@ class StandaloneSimulator {
     this.magQueue.push({ notchSide, material });
     this.scene.pushMagazineWorkpiece(notchSide, material);
     return true;
+  }
+
+  clearMagazine() {
+    this.magQueue = [];
+    this.scene.setMagazineWorkpieces([]);
   }
 
   // ===== 自動指令 =====
@@ -571,6 +577,13 @@ class StandaloneSimulator {
     ) {
       y[IO.Y15_RL] = true;
     }
+
+    // 視覺辨識覆寫三色燈號：Yellow -> 亮黃燈，Silver -> 亮紅燈，NULL -> 不亮燈
+    if (this.visionOverride !== null) {
+      y[IO.Y15_RL] = this.visionOverride === 'Silver';
+      y[IO.Y16_YL] = this.visionOverride === 'Yellow';
+      y[IO.Y17_GL] = false;
+    }
   }
 
   getDto() {
@@ -642,6 +655,8 @@ class LiveSyncClient {
     this.prevY0 = false;
     this.prevPs1 = false;
     this.prevStep = '';
+    this.lastVisionFeedSeq = null;
+    this.localFeedSkipCount = 0;
 
     const host = window.location.protocol.startsWith('http') && window.location.host
       ? window.location.host
@@ -818,6 +833,24 @@ class LiveSyncClient {
     this.prevPs1 = ps1;
     this.prevStep = step;
 
+    // 5. 跨視窗視覺入料同步（例如從 vision.html 或 MainForm 觸發入料）
+    const feedSeq = Number(dto.visionFeedSeq ?? 0);
+    if (this.lastVisionFeedSeq === null) {
+      this.lastVisionFeedSeq = feedSeq;
+    } else if (feedSeq > this.lastVisionFeedSeq) {
+      const delta = feedSeq - this.lastVisionFeedSeq;
+      this.lastVisionFeedSeq = feedSeq;
+      for (let i = 0; i < delta; i++) {
+        if (this.localFeedSkipCount > 0) {
+          this.localFeedSkipCount--;
+        } else {
+          const mat = dto.visionFeedMaterial === 'plastic' ? 'plastic' : 'metal';
+          const notch = dto.visionFeedNotchSide === 'right' ? 'right' : 'left';
+          this.scene.pushMagazineWorkpiece(notch, mat);
+        }
+      }
+    }
+
     if (this.onStateUpdate) {
       this.onStateUpdate(dto);
     }
@@ -850,6 +883,165 @@ class LiveSyncClient {
         s1: !!x[IO.X10_S1],
       },
     };
+  }
+}
+
+// ===== Google Teachable Machine 視覺辨識控制器 =====
+class TeachableMachineVisionController {
+  constructor({ onDecision, onProbabilities, onStatusChange }) {
+    this.onDecision = onDecision;
+    this.onProbabilities = onProbabilities;
+    this.onStatusChange = onStatusChange;
+
+    this.model = null;
+    this.loadedModelUrl = '';
+    this.webcam = null;
+    this.running = false;
+    this.rafId = null;
+    this.lastPredictAt = 0;
+    this.predictBusy = false;
+
+    this.stableLabel = null; // 'Yellow' | 'Silver' | 'NULL' | null
+    this.candidateLabel = null;
+    this.candidateStreak = 0;
+    this.confidenceThreshold = 0.75;
+    this.requiredStreak = 2;
+  }
+
+  _normalizeBaseUrl(url) {
+    let clean = String(url || '').trim();
+    if (!clean) clean = 'https://teachablemachine.withgoogle.com/models/ggur8OhP8/';
+    if (!clean.endsWith('/')) clean += '/';
+    return clean;
+  }
+
+  _normalizeClassName(name) {
+    const raw = String(name || '').trim().toLowerCase();
+    if (raw === 'yellow') return 'Yellow';
+    if (raw === 'silver') return 'Silver';
+    return 'NULL';
+  }
+
+  async start(modelUrl) {
+    if (this.running) return;
+    if (typeof window.tmImage === 'undefined') {
+      throw new Error('尚未載入 Teachable Machine 函式庫，請確認網路連線。');
+    }
+
+    const baseUrl = this._normalizeBaseUrl(modelUrl);
+    this.onStatusChange?.('載入模型中…', 'idle');
+
+    if (!this.model || this.loadedModelUrl !== baseUrl) {
+      this.model = await window.tmImage.load(`${baseUrl}model.json`, `${baseUrl}metadata.json`);
+      this.loadedModelUrl = baseUrl;
+    }
+
+    this.onStatusChange?.('啟動攝影機…', 'idle');
+    const webcam = new window.tmImage.Webcam(224, 224, true);
+    await webcam.setup();
+    await webcam.play();
+    this.webcam = webcam;
+    this.running = true;
+    this.candidateLabel = null;
+    this.candidateStreak = 0;
+
+    this.onStatusChange?.('辨識中', 'null', webcam.canvas);
+    this._loop();
+  }
+
+  stop() {
+    this.running = false;
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.webcam) {
+      try {
+        this.webcam.stop();
+      } catch (_) {}
+      this.webcam = null;
+    }
+    this.onStatusChange?.('未啟動', 'idle', null);
+  }
+
+  triggerManual(label, confidence = 1.0) {
+    const normalized = this._normalizeClassName(label);
+    const probs = {
+      Yellow: normalized === 'Yellow' ? confidence : 0,
+      Silver: normalized === 'Silver' ? confidence : 0,
+      NULL: normalized === 'NULL' ? confidence : 0,
+    };
+    this.onProbabilities?.(probs);
+    this._applyStableDecision(normalized, confidence, true);
+  }
+
+  _loop = () => {
+    if (!this.running || !this.webcam) return;
+    this.webcam.update();
+
+    const now = performance.now();
+    if (!this.predictBusy && now - this.lastPredictAt >= 150) {
+      this.lastPredictAt = now;
+      this.predictBusy = true;
+      this._predictOnce().finally(() => {
+        this.predictBusy = false;
+      });
+    }
+
+    this.rafId = requestAnimationFrame(this._loop);
+  };
+
+  async _predictOnce() {
+    if (!this.model || !this.webcam || !this.running) return;
+    const predictions = await this.model.predict(this.webcam.canvas);
+
+    const probs = { Yellow: 0, Silver: 0, NULL: 0 };
+    let topLabel = 'NULL';
+    let topProb = -1;
+
+    for (const p of predictions) {
+      const key = this._normalizeClassName(p.className);
+      probs[key] = Math.max(probs[key], p.probability || 0);
+      if (p.probability > topProb) {
+        topProb = p.probability;
+        topLabel = key;
+      }
+    }
+
+    this.onProbabilities?.(probs);
+
+    if (topProb < this.confidenceThreshold) {
+      return;
+    }
+
+    if (topLabel === this.candidateLabel) {
+      this.candidateStreak += 1;
+    } else {
+      this.candidateLabel = topLabel;
+      this.candidateStreak = 1;
+    }
+
+    if (this.candidateStreak >= this.requiredStreak) {
+      this._applyStableDecision(topLabel, topProb, false);
+    }
+  }
+
+  _applyStableDecision(label, confidence, forceEmit) {
+    const prev = this.stableLabel;
+    const changed = prev !== label;
+    this.stableLabel = label;
+
+    const badgeKind = label === 'Yellow' ? 'yellow' : label === 'Silver' ? 'silver' : 'null';
+    this.onStatusChange?.(label, badgeKind);
+
+    if (changed || forceEmit) {
+      const shouldFeed = (label === 'Yellow' || label === 'Silver') && (changed || forceEmit);
+      this.onDecision?.({
+        label,
+        confidence,
+        isNewWorkpiece: shouldFeed,
+      });
+    }
   }
 }
 
@@ -1287,6 +1479,10 @@ function bootstrap() {
       liveClient.stop();
       elConnPill.className = 'conn-pill connected';
       elConnLabel.textContent = '本機模擬中';
+      sim.magQueue = scene.magazineItems.map((item) => ({
+        notchSide: item.notchSide,
+        material: item.material,
+      }));
       renderMagQueueUi();
       renderHudFromDto(sim.getDto());
     }
@@ -1347,7 +1543,17 @@ function bootstrap() {
     sim.fillRandomMagazine(false);
     renderMagQueueUi();
   });
+  document.getElementById('btn-clear-mag').addEventListener('click', () => {
+    sim.clearMagazine();
+    renderMagQueueUi();
+    document.getElementById('vision-mag-status').textContent = `${scene.magazineItems.length} / 4`;
+  });
   document.getElementById('btn-clear-chute').addEventListener('click', () => scene.clearDischargedWorkpieces());
+  document.getElementById('btn-live-clear-mag').addEventListener('click', () => {
+    sim.clearMagazine();
+    renderMagQueueUi();
+    document.getElementById('vision-mag-status').textContent = `${scene.magazineItems.length} / 4`;
+  });
   document.getElementById('btn-live-clear-chute').addEventListener('click', () => scene.clearDischargedWorkpieces());
 
   // SFC 自動控制
@@ -1403,6 +1609,189 @@ function bootstrap() {
   setAppMode(appMode);
   renderMagQueueUi();
 
+  // ===== Teachable Machine 視覺辨識初始化與事件 =====
+  const elVisionBadge = document.getElementById('vision-state-badge');
+  const elVisionUrl = document.getElementById('vision-model-url');
+  const btnVisionToggle = document.getElementById('btn-vision-toggle');
+  const btnVisionRelease = document.getElementById('btn-vision-release');
+  const chkVisionAutoFeed = document.getElementById('chk-vision-auto-feed');
+  const elVisionWrap = document.getElementById('vision-webcam-wrap');
+  const elVisionMagStatus = document.getElementById('vision-mag-status');
+
+  const updateVisionBars = (probs) => {
+    const setBar = (barId, pctId, val) => {
+      const pct = Math.round(Math.max(0, Math.min(1, val || 0)) * 100);
+      document.getElementById(barId).style.width = `${pct}%`;
+      document.getElementById(pctId).textContent = `${pct}%`;
+    };
+    setBar('vision-bar-yellow', 'vision-prob-yellow', probs.Yellow);
+    setBar('vision-bar-silver', 'vision-prob-silver', probs.Silver);
+    setBar('vision-bar-null', 'vision-prob-null', probs.NULL);
+  };
+
+  const postVisionCommandToServer = async (payload) => {
+    if (appMode !== 'live') return;
+    try {
+      await fetch('/api/vision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch (_) {
+      // 單純模擬或尚未啟動後端時略過
+    }
+  };
+
+  const applyVisionAction = ({ label, confidence, isNewWorkpiece }) => {
+    // 1. 燈號控制（Sim 與 Live 皆同步）
+    sim.visionOverride = label;
+    btnVisionRelease.disabled = false;
+
+    let addedWorkpiece = false;
+    let material = null;
+    let notchSide = null;
+
+    // 2. 增加工件到入料槽（Yellow -> 黃色塑膠，Silver -> 銀色金屬，NULL -> 不增加）
+    if (isNewWorkpiece && chkVisionAutoFeed.checked && (label === 'Yellow' || label === 'Silver')) {
+      material = label === 'Yellow' ? 'plastic' : 'metal';
+      notchSide = Math.random() < 0.5 ? 'left' : 'right';
+
+      if (appMode === 'sim') {
+        addedWorkpiece = sim.addWorkpiece(notchSide, material);
+        if (!addedWorkpiece) {
+          sim.statusMessage = '[視覺入料] 入料槽已滿 (4/4)，請先點擊「清空入料槽」再投入新工件。';
+        }
+        renderMagQueueUi();
+      } else {
+        addedWorkpiece = scene.pushMagazineWorkpiece(notchSide, material);
+        if (addedWorkpiece) {
+          liveClient.localFeedSkipCount += 1;
+        }
+      }
+      elVisionMagStatus.textContent = `${scene.magazineItems.length} / 4`;
+    }
+
+    // 3. 虛實同動模式：將視覺結果傳送至 C# 後端控制 PLC 黃燈 / 紅燈 / 不亮燈
+    postVisionCommandToServer({
+      enabled: true,
+      label,
+      confidence,
+      addWorkpiece: addedWorkpiece,
+      material,
+      notchSide,
+    });
+  };
+
+  const visionCtrl = new TeachableMachineVisionController({
+    onDecision: applyVisionAction,
+    onProbabilities: updateVisionBars,
+    onStatusChange: (text, kind, canvas) => {
+      elVisionBadge.textContent = text;
+      elVisionBadge.className = `badge-count vision-badge-${kind}`;
+      if (canvas !== undefined) {
+        elVisionWrap.innerHTML = '';
+        if (canvas) {
+          elVisionWrap.appendChild(canvas);
+        } else {
+          const span = document.createElement('span');
+          span.className = 'vision-placeholder';
+          span.textContent = '點擊「開啟視覺鏡頭」載入模型並辨識';
+          elVisionWrap.appendChild(span);
+        }
+      }
+    },
+  });
+
+  btnVisionToggle.addEventListener('click', async () => {
+    if (visionCtrl.running) {
+      visionCtrl.stop();
+      btnVisionToggle.textContent = '📷 開啟視覺鏡頭';
+      return;
+    }
+
+    btnVisionToggle.disabled = true;
+    btnVisionToggle.textContent = '載入中…';
+    try {
+      await visionCtrl.start(elVisionUrl.value);
+      btnVisionToggle.textContent = '⏹ 停止視覺鏡頭';
+      btnVisionRelease.disabled = false;
+    } catch (err) {
+      elVisionWrap.innerHTML = `<span class="vision-placeholder">無法啟動鏡頭：${err?.message || err}</span>`;
+      elVisionBadge.textContent = '啟動失敗';
+      elVisionBadge.className = 'badge-count vision-badge-silver';
+      btnVisionToggle.textContent = '📷 開啟視覺鏡頭';
+    } finally {
+      btnVisionToggle.disabled = false;
+    }
+  });
+
+  btnVisionRelease.addEventListener('click', () => {
+    visionCtrl.stableLabel = null;
+    sim.visionOverride = null;
+    btnVisionRelease.disabled = true;
+    updateVisionBars({ Yellow: 0, Silver: 0, NULL: 0 });
+    elVisionBadge.textContent = visionCtrl.running ? '辨識中' : '未啟動';
+    elVisionBadge.className = `badge-count vision-badge-${visionCtrl.running ? 'null' : 'idle'}`;
+    postVisionCommandToServer({
+      enabled: false,
+      label: 'NULL',
+      confidence: 0,
+      addWorkpiece: false,
+    });
+  });
+
+  document.getElementById('btn-vision-test-yellow').addEventListener('click', () => visionCtrl.triggerManual('Yellow'));
+  document.getElementById('btn-vision-test-silver').addEventListener('click', () => visionCtrl.triggerManual('Silver'));
+  document.getElementById('btn-vision-test-null').addEventListener('click', () => visionCtrl.triggerManual('NULL'));
+
+  // 即使在「單純模擬 (Sim)」模式，若由 http://localhost:5088 開啟，仍持續監聽外部視覺頁 (vision.html) 與 WinForms 的入料事件
+  if (window.location.protocol.startsWith('http')) {
+    let simLastVisionEnabled = false;
+    setInterval(async () => {
+      if (appMode !== 'sim') return;
+      try {
+        const res = await fetch('/api/state', { cache: 'no-store' });
+        if (!res.ok) return;
+        const dto = await res.json();
+
+        const feedSeq = Number(dto.visionFeedSeq ?? 0);
+        if (liveClient.lastVisionFeedSeq === null) {
+          liveClient.lastVisionFeedSeq = feedSeq;
+        } else if (feedSeq > liveClient.lastVisionFeedSeq) {
+          const delta = feedSeq - liveClient.lastVisionFeedSeq;
+          liveClient.lastVisionFeedSeq = feedSeq;
+          for (let i = 0; i < delta; i++) {
+            const mat = dto.visionFeedMaterial === 'plastic' ? 'plastic' : 'metal';
+            const notch = dto.visionFeedNotchSide === 'right' ? 'right' : 'left';
+            const ok = sim.addWorkpiece(notch, mat);
+            if (!ok) {
+              sim.statusMessage = '[視覺入料] 入料槽已滿 (4/4)，請先點擊「清空入料槽」再投入新工件。';
+            }
+          }
+          renderMagQueueUi();
+          elVisionMagStatus.textContent = `${scene.magazineItems.length} / 4`;
+        }
+
+        if (dto.visionEnabled) {
+          simLastVisionEnabled = true;
+          sim.visionOverride = dto.visionLabel || 'NULL';
+          btnVisionRelease.disabled = false;
+          const kind = sim.visionOverride === 'Yellow' ? 'yellow' : sim.visionOverride === 'Silver' ? 'silver' : 'null';
+          elVisionBadge.textContent = sim.visionOverride;
+          elVisionBadge.className = `badge-count vision-badge-${kind}`;
+        } else if (simLastVisionEnabled) {
+          simLastVisionEnabled = false;
+          sim.visionOverride = null;
+          btnVisionRelease.disabled = true;
+          elVisionBadge.textContent = visionCtrl.running ? '辨識中' : '未啟動';
+          elVisionBadge.className = `badge-count vision-badge-${visionCtrl.running ? 'null' : 'idle'}`;
+        }
+      } catch (_) {
+        // 本機伺服器未開啟時略過
+      }
+    }, 300);
+  }
+
   // ===== 主動畫迴圈 =====
   let lastTime = performance.now();
   let hudAccum = 0;
@@ -1420,9 +1809,15 @@ function bootstrap() {
         hudAccum = 0;
         renderHudFromDto(sim.getDto());
         renderMagQueueUi();
+        elVisionMagStatus.textContent = `${scene.magazineItems.length} / 4`;
       }
     } else {
       scene.updateAndRender(liveClient.getSceneVisualState());
+      hudAccum += dt;
+      if (hudAccum >= 0.15) {
+        hudAccum = 0;
+        elVisionMagStatus.textContent = `${scene.magazineItems.length} / 4`;
+      }
     }
   }
 

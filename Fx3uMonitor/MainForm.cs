@@ -28,6 +28,14 @@ public partial class MainForm : Form
     // ===== Step 3 3D 數位孿生本機伺服器 =====
     private DigitalTwinServer? _digitalTwinServer;
 
+    // ===== 視覺辨識 (Teachable Machine) 虛實同動狀態 =====
+    private bool _visionControlActive;
+    private string _visionLabel = "NULL";
+    private double _visionConfidence;
+    private int _visionFeedSeq;
+    private string? _visionFeedMaterial;
+    private string? _visionFeedNotchSide;
+
     public MainForm()
     {
         InitializeComponent();
@@ -310,24 +318,30 @@ public partial class MainForm : Form
 
     // ===== Step 3 3D 數位孿生伺服器整合 =====
 
+    private void EnsureDigitalTwinServerStarted()
+    {
+        if (_digitalTwinServer is null)
+        {
+            _digitalTwinServer = new DigitalTwinServer();
+            _digitalTwinServer.LogEmitted += AppendLog;
+            _digitalTwinServer.VisionCommandReceived += OnVisionCommandReceived;
+        }
+
+        if (!_digitalTwinServer.IsRunning)
+        {
+            _digitalTwinServer.Start();
+            btnOpenDigitalTwin.BackColor = Color.FromArgb(15, 118, 110);
+            BroadcastDigitalTwinState();
+        }
+    }
+
     private void BtnOpenDigitalTwin_Click(object? sender, EventArgs e)
     {
         try
         {
-            if (_digitalTwinServer is null)
-            {
-                _digitalTwinServer = new DigitalTwinServer();
-                _digitalTwinServer.LogEmitted += AppendLog;
-            }
+            EnsureDigitalTwinServerStarted();
 
-            if (!_digitalTwinServer.IsRunning)
-            {
-                _digitalTwinServer.Start();
-                btnOpenDigitalTwin.BackColor = Color.FromArgb(15, 118, 110);
-                BroadcastDigitalTwinState();
-            }
-
-            Process.Start(new ProcessStartInfo(_digitalTwinServer.BaseUrl)
+            Process.Start(new ProcessStartInfo(_digitalTwinServer!.BaseUrl)
             {
                 UseShellExecute = true
             });
@@ -341,6 +355,93 @@ public partial class MainForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
         }
+    }
+
+    private void BtnOpenVision_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            EnsureDigitalTwinServerStarted();
+
+            string visionUrl = $"{_digitalTwinServer!.BaseUrl}vision.html";
+            Process.Start(new ProcessStartInfo(visionUrl)
+            {
+                UseShellExecute = true
+            });
+            AppendLog($"[視覺辨識] 已開啟 Teachable Machine 視覺鏡頭畫面：{visionUrl}");
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[錯誤] 開啟視覺辨識畫面失敗：{ex.Message}");
+            MessageBox.Show(
+                $"無法開啟視覺辨識畫面：\n{ex.Message}",
+                "視覺辨識錯誤",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+    }
+
+    private void TriggerLocalVisionTest(string label)
+    {
+        string normalized = DigitalTwinStateDto.NormalizeVisionLabel(label);
+        bool addWorkpiece = normalized is "Yellow" or "Silver";
+        string? material = normalized switch
+        {
+            "Yellow" => "plastic",
+            "Silver" => "metal",
+            _ => null
+        };
+        string? notchSide = addWorkpiece
+            ? (Random.Shared.Next(2) == 0 ? "left" : "right")
+            : null;
+
+        OnVisionCommandReceived(new VisionCommandDto
+        {
+            Enabled = true,
+            Label = normalized,
+            Confidence = 1.0,
+            AddWorkpiece = addWorkpiece,
+            Material = material,
+            NotchSide = notchSide
+        });
+    }
+
+    private void ReleaseLocalVisionControl()
+    {
+        OnVisionCommandReceived(new VisionCommandDto
+        {
+            Enabled = false,
+            Label = "NULL",
+            Confidence = 0,
+            AddWorkpiece = false
+        });
+    }
+
+    private void UpdateVisionTabUi()
+    {
+        lblVisionControlState.Text = _visionControlActive
+            ? "視覺燈號控制：啟用中（即時覆寫 PLC 三色燈）"
+            : "視覺燈號控制：未啟用（由 PLC / SFC 控制）";
+        lblVisionControlState.ForeColor = _visionControlActive
+            ? Color.FromArgb(21, 128, 61)
+            : Color.FromArgb(100, 116, 139);
+
+        string lampHint = _visionLabel switch
+        {
+            "Yellow" => "Yellow（亮黃燈 Y16）",
+            "Silver" => "Silver（亮紅燈 Y15）",
+            _ => "NULL（不亮燈）"
+        };
+        lblVisionCurrentLabel.Text = $"目前辨識結果：{lampHint}";
+        lblVisionCurrentLabel.ForeColor = _visionLabel switch
+        {
+            "Yellow" => Color.FromArgb(180, 83, 9),
+            "Silver" => Color.FromArgb(220, 38, 38),
+            _ => Color.FromArgb(15, 23, 42)
+        };
+
+        lblVisionConfidence.Text = $"辨識信心度：{_visionConfidence:P0}";
+        lblVisionFeedCount.Text = $"視覺累計入料件數：{_visionFeedSeq} 件";
     }
 
     private DigitalTwinStateDto BuildDigitalTwinStateDto()
@@ -385,8 +486,130 @@ public partial class MainForm : Form
             TargetCycles = snapshot?.TargetCycles ?? 1,
             DirectionPulseK = snapshot?.DirectionPulseK ?? 0,
             PickDirectionPlus90 = snapshot?.PickDirectionPlus90,
-            IsAtOrigin = snapshot?.IsAtOrigin ?? Mech03Controller.IsAtMechanicalOrigin(_currentXStates)
+            IsAtOrigin = snapshot?.IsAtOrigin ?? Mech03Controller.IsAtMechanicalOrigin(_currentXStates),
+            VisionEnabled = _visionControlActive,
+            VisionLabel = _visionLabel,
+            VisionConfidence = _visionConfidence,
+            VisionFeedSeq = _visionFeedSeq,
+            VisionFeedMaterial = _visionFeedMaterial,
+            VisionFeedNotchSide = _visionFeedNotchSide
         };
+    }
+
+    private void OnVisionCommandReceived(VisionCommandDto cmd)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => OnVisionCommandReceived(cmd)));
+            return;
+        }
+
+        string nextLabel = DigitalTwinStateDto.NormalizeVisionLabel(cmd.Label);
+        bool stateChanged = _visionControlActive != cmd.Enabled || _visionLabel != nextLabel;
+
+        _visionControlActive = cmd.Enabled;
+        _visionLabel = nextLabel;
+        _visionConfidence = cmd.Confidence;
+
+        if (cmd.AddWorkpiece)
+        {
+            _visionFeedSeq++;
+            _visionFeedMaterial = string.Equals(cmd.Material, "plastic", StringComparison.OrdinalIgnoreCase)
+                ? "plastic"
+                : "metal";
+            _visionFeedNotchSide = string.Equals(cmd.NotchSide, "right", StringComparison.OrdinalIgnoreCase)
+                ? "right"
+                : "left";
+
+            string matText = _visionFeedMaterial == "plastic" ? "黃色塑膠" : "銀色金屬";
+            string notchText = _visionFeedNotchSide == "right" ? "右" : "左";
+            AppendLog($"[視覺入料 #{_visionFeedSeq}] 辨識為 {nextLabel}（{cmd.Confidence:P0}），已加入{matText}工件至入料槽（凹槽：{notchText}）。");
+        }
+        else if (stateChanged)
+        {
+            if (!_visionControlActive)
+            {
+                AppendLog("[視覺辨識] 已關閉視覺燈號控制，燈塔交還 PLC／SFC。");
+            }
+            else
+            {
+                string lampText = nextLabel switch
+                {
+                    "Yellow" => "亮黃燈 (Y16)",
+                    "Silver" => "亮紅燈 (Y15)",
+                    _ => "不亮燈"
+                };
+                AppendLog($"[視覺辨識] 狀態：{nextLabel}（{cmd.Confidence:P0}）→ {lampText}");
+            }
+        }
+
+        UpdateVisionTabUi();
+
+        if (_visionControlActive)
+        {
+            _ = ApplyVisionLampsToPlcAsync();
+        }
+        else
+        {
+            BroadcastDigitalTwinState();
+        }
+    }
+
+    private async Task ApplyVisionLampsToPlcAsync()
+    {
+        if (!_visionControlActive || _plcClient is not { IsConnected: true } || _isPollingBusy)
+        {
+            BroadcastDigitalTwinState();
+            return;
+        }
+
+        _isPollingBusy = true;
+        try
+        {
+            bool[] desiredLamps = (bool[])_currentYStates.Clone();
+            DigitalTwinStateDto.ApplyVisionLampOverride(desiredLamps, _visionLabel);
+
+            int[] lampIndices =
+            [
+                Mech03IoMap.Y15_RedLamp_RL,
+                Mech03IoMap.Y16_YellowLamp_YL,
+                Mech03IoMap.Y17_GreenLamp_GL
+            ];
+
+            bool anyChanged = false;
+            foreach (int idx in lampIndices)
+            {
+                if (desiredLamps[idx] != _currentYStates[idx])
+                {
+                    bool ack = await _plcClient.ForceYAsync(idx, desiredLamps[idx]);
+                    if (ack)
+                    {
+                        _currentYStates[idx] = desiredLamps[idx];
+                        anyChanged = true;
+                    }
+                }
+            }
+
+            if (anyChanged)
+            {
+                ApplyYStatesToUi(_currentYStates);
+            }
+
+            BroadcastDigitalTwinState();
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[視覺錯誤] 同步 PLC 燈號失敗：{ex.Message}");
+        }
+        finally
+        {
+            _isPollingBusy = false;
+        }
     }
 
     private void BroadcastDigitalTwinState()
@@ -407,6 +630,7 @@ public partial class MainForm : Form
         }
 
         _digitalTwinServer.LogEmitted -= AppendLog;
+        _digitalTwinServer.VisionCommandReceived -= OnVisionCommandReceived;
         try
         {
             _digitalTwinServer.Stop();
@@ -788,6 +1012,13 @@ public partial class MainForm : Form
                         DateTimeOffset.Now);
                 }
 
+                UpdateVisionTabUi();
+
+        if (_visionControlActive)
+                {
+                    DigitalTwinStateDto.ApplyVisionLampOverride(snapshot.DesiredY, _visionLabel);
+                }
+
                 await SyncDesiredYOutputsAsync(snapshot.DesiredY, skipRefreshRead: isFastScanStep02);
                 _lastPanelInputs = panelInputs;
                 _lastAutoSnapshot = snapshot;
@@ -802,6 +1033,12 @@ public partial class MainForm : Form
                 {
                     pollTimer.Interval = targetInterval;
                 }
+            }
+            else if (_visionControlActive)
+            {
+                bool[] desiredY = (bool[])_currentYStates.Clone();
+                DigitalTwinStateDto.ApplyVisionLampOverride(desiredY, _visionLabel);
+                await SyncDesiredYOutputsAsync(desiredY, skipRefreshRead: false);
             }
 
             ApplyYStatesToUi(_currentYStates);
@@ -1016,6 +1253,10 @@ public partial class MainForm : Form
         lampPanelRL.IsOn = states[Mech03IoMap.Y15_RedLamp_RL];
         lampPanelYL.IsOn = states[Mech03IoMap.Y16_YellowLamp_YL];
         lampPanelGL.IsOn = states[Mech03IoMap.Y17_GreenLamp_GL];
+
+        lampVisionRed.IsOn = states[Mech03IoMap.Y15_RedLamp_RL];
+        lampVisionYellow.IsOn = states[Mech03IoMap.Y16_YellowLamp_YL];
+        lampVisionGreen.IsOn = states[Mech03IoMap.Y17_GreenLamp_GL];
     }
 
     private void OnPlcRawLogEmitted(string message)

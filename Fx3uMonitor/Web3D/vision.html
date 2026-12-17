@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>視覺辨識 (Google Teachable Machine) — FX3U 虛實同動</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <style>
+    :root {
+      --bg: #090e17;
+      --panel: #111b2e;
+      --card: #172338;
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --yellow: #facc15;
+      --red: #ef4444;
+      --green: #22c55e;
+      --cyan: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #13213c 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+    }
+    .header h1 { font-size: 18px; }
+    .header p { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(100, 116, 139, 0.25);
+      border: 1px solid var(--border);
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.2); color: #86efac; border-color: rgba(34, 197, 94, 0.5); }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card h2 { font-size: 15px; color: var(--cyan); }
+    .url-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      font-size: 12.5px;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, a.btn-link {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #2563eb;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-amber { background: #d97706; }
+    .btn-red { background: #dc2626; }
+    .btn-slate { background: #475569; }
+    .btn-teal { background: #0e7490; }
+    .webcam-box {
+      min-height: 300px;
+      border-radius: 12px;
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      background: #070b12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .webcam-box canvas {
+      width: 300px;
+      height: 300px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+    .placeholder { color: var(--muted); font-size: 13px; text-align: center; padding: 16px; }
+    .result-banner {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .result-label { font-size: 26px; font-weight: 800; }
+    .lamps {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .lamp {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .lamp-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 2px solid #334155;
+      transition: all 0.15s ease;
+    }
+    .lamp-dot.on-yellow { background: var(--yellow); box-shadow: 0 0 18px var(--yellow); border-color: #fef08a; }
+    .lamp-dot.on-red { background: var(--red); box-shadow: 0 0 18px var(--red); border-color: #fecaca; }
+    .lamp-dot.on-green { background: var(--green); box-shadow: 0 0 18px var(--green); border-color: #bbf7d0; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 44px;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .bar-track {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.12s ease; }
+    .fill-yellow { background: linear-gradient(90deg, #eab308, #facc15); }
+    .fill-silver { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .fill-null { background: linear-gradient(90deg, #64748b, #94a3b8); }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .log-box {
+      height: 110px;
+      overflow-y: auto;
+      background: #070b12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>📷 視覺辨識控制中心 (Google Teachable Machine)</h1>
+        <p>Yellow → 亮黃燈 (Y16) + 黃色工件入料 ｜ Silver → 亮紅燈 (Y15) + 銀色工件入料 ｜ NULL → 不亮燈</p>
+      </div>
+      <div class="header-actions">
+        <span id="plc-pill" class="pill">連線檢查中…</span>
+        <a class="btn-link btn-teal" href="/" target="_blank">🧊 開啟 3D 數位孿生</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- 左側：攝影機畫面 -->
+      <section class="card">
+        <h2>1. 攝影機與模型設定</h2>
+        <input id="model-url" class="url-input" type="url" value="https://teachablemachine.withgoogle.com/models/ggur8OhP8/" />
+        <div class="btn-row">
+          <button id="btn-toggle" class="btn-amber" type="button">📷 開啟攝影機並開始辨識</button>
+          <button id="btn-release" class="btn-slate" type="button" disabled>釋放燈號控制</button>
+        </div>
+        <label class="check-row">
+          <input id="chk-auto-feed" type="checkbox" checked />
+          <span>辨識到 Yellow / Silver 時自動增加工件到 3D 入料槽</span>
+        </label>
+        <div id="webcam-box" class="webcam-box">
+          <span class="placeholder">點擊上方「開啟攝影機並開始辨識」啟動 Google Teachable Machine 模型</span>
+        </div>
+      </section>
+
+      <!-- 右側：即時判定與 PLC 燈號 -->
+      <section class="card">
+        <h2>2. 辨識結果與 PLC 虛實同動</h2>
+        <div class="result-banner">
+          <div>
+            <div style="font-size:12px;color:var(--muted);">目前穩定辨識結果</div>
+            <div id="result-label" class="result-label">未啟動</div>
+          </div>
+          <div class="lamps">
+            <div class="lamp"><div id="lamp-red" class="lamp-dot"></div><span>Y15 紅燈</span></div>
+            <div class="lamp"><div id="lamp-yellow" class="lamp-dot"></div><span>Y16 黃燈</span></div>
+            <div class="lamp"><div id="lamp-green" class="lamp-dot"></div><span>Y17 綠燈</span></div>
+          </div>
+        </div>
+
+        <div class="bar-row">
+          <span>Yellow (黃燈)</span>
+          <div class="bar-track"><div id="bar-yellow" class="bar-fill fill-yellow" style="width:0%"></div></div>
+          <span id="pct-yellow" style="text-align:right">0%</span>
+        </div>
+        <div class="bar-row">
+          <span>Silver (紅燈)</span>
+          <div class="bar-track"><div id="bar-silver" class="bar-fill fill-silver" style="width:0%"></div></div>
+          <span id="pct-silver" style="text-align:right">0%</span>
+        </div>
+        <div class="bar-row">
+          <span>NULL (不亮燈)</span>
+          <div class="bar-track"><div id="bar-null" class="bar-fill fill-null" style="width:0%"></div></div>
+          <span id="pct-null" style="text-align:right">0%</span>
+        </div>
+
+        <div style="font-size:12.5px;color:var(--muted);margin-top:4px;">無攝影機快速測試（同步控制實體/模擬 PLC 燈號與 3D 入料槽）：</div>
+        <div class="btn-row">
+          <button id="btn-sim-yellow" class="btn-amber" type="button">Yellow (亮黃燈+入料)</button>
+          <button id="btn-sim-silver" class="btn-red" type="button">Silver (亮紅燈+入料)</button>
+          <button id="btn-sim-null" class="btn-slate" type="button">NULL (不亮燈)</button>
+        </div>
+
+        <div id="log-box" class="log-box"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const elUrl = document.getElementById('model-url');
+    const btnToggle = document.getElementById('btn-toggle');
+    const btnRelease = document.getElementById('btn-release');
+    const chkAutoFeed = document.getElementById('chk-auto-feed');
+    const webcamBox = document.getElementById('webcam-box');
+    const elResult = document.getElementById('result-label');
+    const elPlcPill = document.getElementById('plc-pill');
+    const elLog = document.getElementById('log-box');
+
+    let model = null;
+    let loadedUrl = '';
+    let webcam = null;
+    let running = false;
+    let rafId = null;
+    let lastPredictAt = 0;
+    let predictBusy = false;
+    let stableLabel = null;
+    let candidateLabel = null;
+    let candidateStreak = 0;
+
+    function addLog(msg) {
+      const t = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+      elLog.textContent = `[${t}] ${msg}\n` + elLog.textContent;
+    }
+
+    function normalizeLabel(name) {
+      const s = String(name || '').trim().toLowerCase();
+      if (s === 'yellow') return 'Yellow';
+      if (s === 'silver') return 'Silver';
+      return 'NULL';
+    }
+
+    function setBars(probs) {
+      const setOne = (bId, pId, v) => {
+        const pct = Math.round(Math.max(0, Math.min(1, v || 0)) * 100);
+        document.getElementById(bId).style.width = `${pct}%`;
+        document.getElementById(pId).textContent = `${pct}%`;
+      };
+      setOne('bar-yellow', 'pct-yellow', probs.Yellow);
+      setOne('bar-silver', 'pct-silver', probs.Silver);
+      setOne('bar-null', 'pct-null', probs.NULL);
+    }
+
+    function updateLamps(rl, yl, gl) {
+      document.getElementById('lamp-red').className = `lamp-dot ${rl ? 'on-red' : ''}`;
+      document.getElementById('lamp-yellow').className = `lamp-dot ${yl ? 'on-yellow' : ''}`;
+      document.getElementById('lamp-green').className = `lamp-dot ${gl ? 'on-green' : ''}`;
+    }
+
+    async function sendVision(payload) {
+      try {
+        const res = await fetch('/api/vision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) addLog(`後端回應異常：HTTP ${res.status}`);
+      } catch (err) {
+        addLog(`無法傳送至 C# 後端：${err.message}`);
+      }
+    }
+
+    function applyDecision(label, confidence, forceEmit = false) {
+      const changed = stableLabel !== label;
+      stableLabel = label;
+      btnRelease.disabled = false;
+
+      elResult.textContent = label === 'Yellow'
+        ? 'Yellow（亮黃燈）'
+        : label === 'Silver'
+          ? 'Silver（亮紅燈）'
+          : 'NULL（不亮燈）';
+      elResult.style.color = label === 'Yellow' ? '#fde047' : label === 'Silver' ? '#fca5a5' : '#e2e8f0';
+
+      updateLamps(label === 'Silver', label === 'Yellow', false);
+
+      if (changed || forceEmit) {
+        const addWorkpiece = chkAutoFeed.checked && (label === 'Yellow' || label === 'Silver');
+        const material = label === 'Yellow' ? 'plastic' : label === 'Silver' ? 'metal' : null;
+        const notchSide = addWorkpiece ? (Math.random() < 0.5 ? 'left' : 'right') : null;
+
+        addLog(`辨識結果：${label} (${Math.round(confidence * 100)}%)${addWorkpiece ? ' → 已加入工件至入料槽' : ''}`);
+        sendVision({
+          enabled: true,
+          label,
+          confidence,
+          addWorkpiece,
+          material,
+          notchSide,
+        });
+      }
+    }
+
+    async function predictOnce() {
+      if (!model || !webcam || !running) return;
+      const preds = await model.predict(webcam.canvas);
+      const probs = { Yellow: 0, Silver: 0, NULL: 0 };
+      let topLabel = 'NULL';
+      let topProb = -1;
+
+      for (const p of preds) {
+        const key = normalizeLabel(p.className);
+        probs[key] = Math.max(probs[key], p.probability || 0);
+        if (p.probability > topProb) {
+          topProb = p.probability;
+          topLabel = key;
+        }
+      }
+      setBars(probs);
+
+      if (topProb < 0.75) return;
+      if (topLabel === candidateLabel) candidateStreak++;
+      else { candidateLabel = topLabel; candidateStreak = 1; }
+
+      if (candidateStreak >= 2) {
+        applyDecision(topLabel, topProb, false);
+      }
+    }
+
+    function loop() {
+      if (!running || !webcam) return;
+      webcam.update();
+      const now = performance.now();
+      if (!predictBusy && now - lastPredictAt >= 150) {
+        lastPredictAt = now;
+        predictBusy = true;
+        predictOnce().finally(() => { predictBusy = false; });
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+
+    btnToggle.addEventListener('click', async () => {
+      if (running) {
+        running = false;
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        if (webcam) { try { webcam.stop(); } catch (_) {} webcam = null; }
+        webcamBox.innerHTML = '<span class="placeholder">攝影機已停止</span>';
+        btnToggle.textContent = '📷 開啟攝影機並開始辨識';
+        addLog('已停止視覺攝影機。');
+        return;
+      }
+
+      btnToggle.disabled = true;
+      btnToggle.textContent = '載入模型中…';
+      try {
+        let baseUrl = elUrl.value.trim();
+        if (!baseUrl.endsWith('/')) baseUrl += '/';
+        if (!model || loadedUrl !== baseUrl) {
+          model = await tmImage.load(`${baseUrl}model.json`, `${baseUrl}metadata.json`);
+          loadedUrl = baseUrl;
+          addLog(`已載入 Teachable Machine 模型：${baseUrl}`);
+        }
+        webcam = new tmImage.Webcam(300, 300, true);
+        await webcam.setup();
+        await webcam.play();
+        webcamBox.innerHTML = '';
+        webcamBox.appendChild(webcam.canvas);
+        running = true;
+        candidateLabel = null;
+        candidateStreak = 0;
+        btnToggle.textContent = '⏹ 停止攝影機';
+        addLog('攝影機已啟動，開始即時辨識。');
+        loop();
+      } catch (err) {
+        webcamBox.innerHTML = `<span class="placeholder">啟動失敗：${err.message || err}</span>`;
+        btnToggle.textContent = '📷 開啟攝影機並開始辨識';
+        addLog(`啟動失敗：${err.message || err}`);
+      } finally {
+        btnToggle.disabled = false;
+      }
+    });
+
+    btnRelease.addEventListener('click', () => {
+      stableLabel = null;
+      btnRelease.disabled = true;
+      elResult.textContent = '已釋放控制';
+      elResult.style.color = '#94a3b8';
+      setBars({ Yellow: 0, Silver: 0, NULL: 0 });
+      addLog('已釋放視覺燈號控制，交還 PLC／SFC。');
+      sendVision({ enabled: false, label: 'NULL', confidence: 0, addWorkpiece: false });
+    });
+
+    document.getElementById('btn-sim-yellow').addEventListener('click', () => {
+      setBars({ Yellow: 1, Silver: 0, NULL: 0 });
+      applyDecision('Yellow', 1.0, true);
+    });
+    document.getElementById('btn-sim-silver').addEventListener('click', () => {
+      setBars({ Yellow: 0, Silver: 1, NULL: 0 });
+      applyDecision('Silver', 1.0, true);
+    });
+    document.getElementById('btn-sim-null').addEventListener('click', () => {
+      setBars({ Yellow: 0, Silver: 0, NULL: 1 });
+      applyDecision('NULL', 1.0, true);
+    });
+
+    // 定期輪詢 C# 後端 PLC 連線狀態與真實 Y 燈號
+    async function pollPlcState() {
+      try {
+        const res = await fetch('/api/state', { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        const dto = await res.json();
+        elPlcPill.textContent = dto.connected ? `PLC 已連線：${dto.connectionInfo}` : 'C# 已連線（PLC 未連線）';
+        elPlcPill.className = `pill ${dto.connected ? 'ok' : ''}`;
+        if (Array.isArray(dto.y)) {
+          updateLamps(!!dto.y[13], !!dto.y[14], !!dto.y[15]);
+        }
+      } catch (_) {
+        elPlcPill.textContent = '未連線至 C# 後端';
+        elPlcPill.className = 'pill';
+      }
+    }
+    pollPlcState();
+    setInterval(pollPlcState, 500);
+  </script>
+</body>
+</html>

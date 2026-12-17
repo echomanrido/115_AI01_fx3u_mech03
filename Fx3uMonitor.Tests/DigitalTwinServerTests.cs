@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using Fx3uMonitor.Automation;
 using Fx3uMonitor.DigitalTwin;
 
 namespace Fx3uMonitor.Tests;
@@ -260,5 +261,54 @@ public class DigitalTwinServerTests
         Assert.Equal(1, server.ConnectedWebSocketCount);
 
         await ws2.CloseAsync(WebSocketCloseStatus.NormalClosure, "test done", cts.Token);
+    }
+
+    [Theory]
+    [InlineData("Yellow", false, true, false)]
+    [InlineData("Silver", true, false, false)]
+    [InlineData("NULL", false, false, false)]
+    [InlineData("unknown", false, false, false)]
+    public void ApplyVisionLampOverride_MapsLabelsToExpectedLamps(
+        string label,
+        bool expectedRed,
+        bool expectedYellow,
+        bool expectedGreen)
+    {
+        bool[] y = new bool[16];
+        y[Mech03IoMap.Y15_RedLamp_RL] = true;
+        y[Mech03IoMap.Y16_YellowLamp_YL] = true;
+        y[Mech03IoMap.Y17_GreenLamp_GL] = true;
+
+        DigitalTwinStateDto.ApplyVisionLampOverride(y, label);
+
+        Assert.Equal(expectedRed, y[Mech03IoMap.Y15_RedLamp_RL]);
+        Assert.Equal(expectedYellow, y[Mech03IoMap.Y16_YellowLamp_YL]);
+        Assert.Equal(expectedGreen, y[Mech03IoMap.Y17_GreenLamp_GL]);
+    }
+
+    [Fact]
+    public async Task ApiVision_PostValidCommand_RaisesNormalizedVisionCommandReceived()
+    {
+        int port = GetFreeTcpPort();
+        using var server = new DigitalTwinServer(port, LocateWeb3DDirectory());
+        VisionCommandDto? received = null;
+        server.VisionCommandReceived += cmd => received = cmd;
+        server.Start();
+
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl) };
+        var payload = new StringContent(
+            """{"enabled":true,"label":"yellow","confidence":0.95,"addWorkpiece":true,"material":"plastic","notchSide":"left"}""",
+            Encoding.UTF8,
+            "application/json");
+
+        using HttpResponseMessage resp = await http.PostAsync("/api/vision", payload);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        Assert.NotNull(received);
+        Assert.True(received!.Enabled);
+        Assert.Equal("Yellow", received.Label);
+        Assert.True(received.AddWorkpiece);
+        Assert.Equal("plastic", received.Material);
+        Assert.Equal("left", received.NotchSide);
     }
 }

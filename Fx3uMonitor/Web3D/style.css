@@ -1045,3 +1045,150 @@ body {
   border-color: #60a5fa;
   color: #ffffff;
 }
+
+/* ===== Teachable Machine 視覺辨識卡片 ===== */
+.vision-url-row {
+  margin-top: 6px;
+}
+
+.vision-url-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--text-main);
+  font-size: 11px;
+  outline: none;
+}
+
+.vision-url-input:focus {
+  border-color: var(--accent-cyan);
+}
+
+.vision-check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.vision-webcam-wrap {
+  margin-top: 8px;
+  width: 100%;
+  min-height: 116px;
+  max-height: 170px;
+  border-radius: var(--radius-md);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  background: rgba(9, 14, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.vision-webcam-wrap canvas {
+  width: 150px;
+  height: 150px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  display: block;
+}
+
+.vision-placeholder {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 8px;
+}
+
+.vision-bars {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.vision-bar-item {
+  display: grid;
+  grid-template-columns: 92px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.vision-bar-label {
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.vision-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.vision-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.12s ease;
+}
+
+.bar-yellow {
+  background: linear-gradient(90deg, #eab308, #facc15);
+}
+
+.bar-silver {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+}
+
+.bar-null {
+  background: linear-gradient(90deg, #64748b, #94a3b8);
+}
+
+.vision-bar-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.vision-test-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.vision-test-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.vision-badge-idle {
+  background: rgba(100, 116, 139, 0.25);
+  color: #cbd5e1;
+}
+
+.vision-badge-yellow {
+  background: rgba(234, 179, 8, 0.25);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+}
+
+.vision-badge-silver {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+}
+
+.vision-badge-null {
+  background: rgba(51, 65, 85, 0.45);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}

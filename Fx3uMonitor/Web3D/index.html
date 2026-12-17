@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>機電整合丙級第三題 — 3D 數位孿生 (FX3U)</title>
   <link rel="stylesheet" href="style.css" />
+  <!-- TensorFlow.js & Google Teachable Machine Image -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
   <!-- Three.js ES Module Import Map -->
   <script type="importmap">
     {
@@ -153,8 +156,67 @@
           虛實同動模式下，3D 機台完全由 C# 主程式廣播之 X/Y 與 SFC 狀態即時驅動。若未啟動 C# 端，可切換至「單純模擬」獨立操作。
         </p>
         <div class="btn-row">
-          <button id="btn-live-clear-chute" class="ctrl-btn secondary" type="button">清空 3D 排料區</button>
+          <button id="btn-live-clear-mag" class="ctrl-btn secondary" type="button">清空入料槽</button>
+          <button id="btn-live-clear-chute" class="ctrl-btn secondary" type="button">清空排料區</button>
           <button id="btn-switch-to-sim" class="ctrl-btn primary" type="button">切至單純模擬</button>
+        </div>
+      </section>
+
+      <!-- 視覺辨識控制卡 (Google Teachable Machine，支援 Sim 與 Live 虛實同動) -->
+      <section id="vision-card" class="card vision-card">
+        <div class="section-title-row">
+          <span class="section-title">視覺辨識 (Teachable Machine)</span>
+          <span id="vision-state-badge" class="badge-count vision-badge-idle">未啟動</span>
+        </div>
+
+        <div class="vision-url-row">
+          <input
+            id="vision-model-url"
+            class="vision-url-input"
+            type="url"
+            value="https://teachablemachine.withgoogle.com/models/ggur8OhP8/"
+            placeholder="Teachable Machine 模型網址"
+            title="Google Teachable Machine 模型網址"
+          />
+        </div>
+
+        <div class="btn-row mt-8">
+          <button id="btn-vision-toggle" class="ctrl-btn primary" type="button">📷 開啟視覺鏡頭</button>
+          <button id="btn-vision-release" class="ctrl-btn secondary" type="button" disabled>釋放燈號控制</button>
+        </div>
+
+        <label class="vision-check-row">
+          <input id="chk-vision-auto-feed" type="checkbox" checked />
+          <span>辨識到 Yellow / Silver 自動加入入料槽（入料槽：<strong id="vision-mag-status">0 / 4</strong>）</span>
+        </label>
+
+        <div id="vision-webcam-wrap" class="vision-webcam-wrap">
+          <span id="vision-webcam-placeholder" class="vision-placeholder">點擊「開啟視覺鏡頭」載入模型並辨識</span>
+        </div>
+
+        <div class="vision-bars">
+          <div class="vision-bar-item">
+            <span class="vision-bar-label">Yellow (亮黃燈)</span>
+            <div class="vision-bar-track"><div id="vision-bar-yellow" class="vision-bar-fill bar-yellow" style="width:0%"></div></div>
+            <span id="vision-prob-yellow" class="vision-bar-pct">0%</span>
+          </div>
+          <div class="vision-bar-item">
+            <span class="vision-bar-label">Silver (亮紅燈)</span>
+            <div class="vision-bar-track"><div id="vision-bar-silver" class="vision-bar-fill bar-silver" style="width:0%"></div></div>
+            <span id="vision-prob-silver" class="vision-bar-pct">0%</span>
+          </div>
+          <div class="vision-bar-item">
+            <span class="vision-bar-label">NULL (不亮燈)</span>
+            <div class="vision-bar-track"><div id="vision-bar-null" class="vision-bar-fill bar-null" style="width:0%"></div></div>
+            <span id="vision-prob-null" class="vision-bar-pct">0%</span>
+          </div>
+        </div>
+
+        <div class="vision-test-row">
+          <span class="vision-test-label">模擬觸發：</span>
+          <button id="btn-vision-test-yellow" class="ctrl-btn mini" type="button">Yellow</button>
+          <button id="btn-vision-test-silver" class="ctrl-btn mini" type="button">Silver</button>
+          <button id="btn-vision-test-null" class="ctrl-btn mini" type="button">NULL</button>
         </div>
       </section>
 
@@ -177,6 +239,9 @@
             <button id="btn-add-left" class="ctrl-btn secondary" type="button">+ 凹槽在左</button>
             <button id="btn-add-right" class="ctrl-btn secondary" type="button">+ 凹槽在右</button>
             <button id="btn-fill-random" class="ctrl-btn accent" type="button">隨機補滿 4 件</button>
+            <button id="btn-clear-mag" class="ctrl-btn danger" type="button">清空入料槽</button>
+          </div>
+          <div class="btn-row mt-8">
             <button id="btn-clear-chute" class="ctrl-btn secondary" type="button">清空排料區</button>
           </div>
         </section>

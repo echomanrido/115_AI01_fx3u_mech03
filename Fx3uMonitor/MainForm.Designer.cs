@@ -26,6 +26,7 @@ partial class MainForm
     private NumericUpDown nudPollInterval = null!;
     private Button btnReadOnce = null!;
     private Button btnOpenDigitalTwin = null!;
+    private Button btnOpenVision = null!;
     private Button btnOpenSourceWindow = null!;
     private Button btnOpenWorkflowWindow = null!;
     private Label lblConnectionStatus = null!;
@@ -34,6 +35,23 @@ partial class MainForm
     private TabControl tabMain = null!;
     private TabPage tabManual = null!;
     private TabPage tabAuto = null!;
+    private TabPage tabVision = null!;
+
+    // ===== 頁籤 3：視覺辨識 (Step 4) =====
+    private Label lblVisionModelUrl = null!;
+    private Label lblVisionCurrentLabel = null!;
+    private Label lblVisionConfidence = null!;
+    private Label lblVisionFeedCount = null!;
+    private Label lblVisionControlState = null!;
+    private IndicatorLamp lampVisionRed = null!;
+    private IndicatorLamp lampVisionYellow = null!;
+    private IndicatorLamp lampVisionGreen = null!;
+    private Button btnVisionOpenBrowser = null!;
+    private Button btnVisionOpen3D = null!;
+    private Button btnVisionSimYellow = null!;
+    private Button btnVisionSimSilver = null!;
+    private Button btnVisionSimNull = null!;
+    private Button btnVisionReleaseControl = null!;
 
     // ===== 頁籤 1：手動 I/O 監控 (Step 1) =====
     private GroupBox grpInputs = null!;
@@ -296,6 +314,21 @@ partial class MainForm
         btnOpenDigitalTwin.Click += BtnOpenDigitalTwin_Click;
         toolTip.SetToolTip(btnOpenDigitalTwin, "啟動本機 3D 數位孿生伺服器並以瀏覽器開啟 http://localhost:5088/");
 
+        btnOpenVision = new Button
+        {
+            Text = "視覺辨識 (AI)",
+            Size = new Size(106, 26),
+            Margin = new Padding(0, 0, 10, 0),
+            BackColor = Color.FromArgb(217, 119, 6),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOpenVision.FlatAppearance.BorderSize = 0;
+        btnOpenVision.Click += BtnOpenVision_Click;
+        toolTip.SetToolTip(btnOpenVision, "開啟 Google Teachable Machine 視覺鏡頭辨識畫面 http://localhost:5088/vision.html");
+
         btnOpenSourceWindow = new Button
         {
             Text = "程式碼追蹤",
@@ -320,7 +353,7 @@ partial class MainForm
             Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
         };
 
-        row2Flow.Controls.AddRange([chkAutoPoll, lblPollInterval, nudPollInterval, btnReadOnce, btnOpenDigitalTwin, btnOpenSourceWindow, lblConnectionStatus]);
+        row2Flow.Controls.AddRange([chkAutoPoll, lblPollInterval, nudPollInterval, btnReadOnce, btnOpenDigitalTwin, btnOpenVision, btnOpenSourceWindow, lblConnectionStatus]);
 
         btnOpenWorkflowWindow = new Button
         {
@@ -437,11 +470,19 @@ partial class MainForm
             Padding = new Padding(6)
         };
 
+        tabVision = new TabPage("視覺辨識 (Step 4)")
+        {
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(10)
+        };
+
         BuildManualTab();
         BuildAutoTab();
+        BuildVisionTab();
 
         tabMain.TabPages.Add(tabManual);
         tabMain.TabPages.Add(tabAuto);
+        tabMain.TabPages.Add(tabVision);
         pnlCenterHost.Controls.Add(tabMain);
 
         pollTimer.Interval = 50;
@@ -1052,5 +1093,280 @@ partial class MainForm
         autoRoot.Controls.Add(upperSplit, 0, 0);
         autoRoot.Controls.Add(grpAutoSensors, 0, 1);
         tabAuto.Controls.Add(autoRoot);
+    }
+
+    private void BuildVisionTab()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 2,
+            BackColor = Color.FromArgb(241, 245, 249)
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 210F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        // 左上：Google Teachable Machine 啟動與規則說明
+        var grpLaunch = new GroupBox
+        {
+            Text = "Google Teachable Machine 視覺辨識控制",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        lblVisionModelUrl = new Label
+        {
+            Text = "模型網址：https://teachablemachine.withgoogle.com/models/ggur8OhP8/\n" +
+                   "判別規則：Yellow → 亮黃燈 (Y16) + 黃色工件入料｜Silver → 亮紅燈 (Y15) + 銀色工件入料｜NULL → 不亮燈",
+            Dock = DockStyle.Top,
+            Height = 52,
+            ForeColor = Color.FromArgb(51, 65, 85),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+
+        var launchBtnFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 54,
+            FlowDirection = FlowDirection.LeftToRight,
+            Padding = new Padding(0, 8, 0, 0)
+        };
+
+        btnVisionOpenBrowser = new Button
+        {
+            Text = "📷 開啟視覺鏡頭辨識畫面 (獨立頁)",
+            Size = new Size(250, 38),
+            Margin = new Padding(0, 0, 12, 0),
+            BackColor = Color.FromArgb(217, 119, 6),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnVisionOpenBrowser.FlatAppearance.BorderSize = 0;
+        btnVisionOpenBrowser.Click += BtnOpenVision_Click;
+
+        btnVisionOpen3D = new Button
+        {
+            Text = "🧊 開啟 3D 數位孿生 (含入料槽同步)",
+            Size = new Size(240, 38),
+            BackColor = Color.FromArgb(14, 116, 144),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnVisionOpen3D.FlatAppearance.BorderSize = 0;
+        btnVisionOpen3D.Click += BtnOpenDigitalTwin_Click;
+
+        launchBtnFlow.Controls.AddRange([btnVisionOpenBrowser, btnVisionOpen3D]);
+
+        var lblTip = new Label
+        {
+            Text = "提示：同時開啟「視覺鏡頭辨識畫面」與「3D 數位孿生」即可即時虛實同動——攝影機辨識結果會同步驅動實體/模擬 PLC 燈號並將工件投入 3D 入料槽。",
+            Dock = DockStyle.Fill,
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+        };
+
+        grpLaunch.Controls.Add(lblTip);
+        grpLaunch.Controls.Add(launchBtnFlow);
+        grpLaunch.Controls.Add(lblVisionModelUrl);
+
+        // 右上：即時辨識狀態
+        var grpStatus = new GroupBox
+        {
+            Text = "即時視覺辨識狀態",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        var statusStack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4
+        };
+        for (int r = 0; r < 4; r++)
+        {
+            statusStack.RowStyles.Add(new RowStyle(SizeType.Percent, 25F));
+        }
+
+        lblVisionControlState = new Label
+        {
+            Text = "視覺燈號控制：未啟用（由 PLC / SFC 控制）",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        lblVisionCurrentLabel = new Label
+        {
+            Text = "目前辨識結果：NULL",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = Color.FromArgb(15, 23, 42),
+            Font = new Font("Microsoft JhengHei UI", 12F, FontStyle.Bold)
+        };
+
+        lblVisionConfidence = new Label
+        {
+            Text = "辨識信心度：0%",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = Color.FromArgb(51, 65, 85),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Regular)
+        };
+
+        lblVisionFeedCount = new Label
+        {
+            Text = "視覺累計入料件數：0 件",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = Color.FromArgb(37, 99, 235),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        statusStack.Controls.Add(lblVisionControlState, 0, 0);
+        statusStack.Controls.Add(lblVisionCurrentLabel, 0, 1);
+        statusStack.Controls.Add(lblVisionConfidence, 0, 2);
+        statusStack.Controls.Add(lblVisionFeedCount, 0, 3);
+        grpStatus.Controls.Add(statusStack);
+
+        // 左下：快速測試控制（免鏡頭直接測試 PLC 燈號與入料槽）
+        var grpSim = new GroupBox
+        {
+            Text = "快速測試控制（直接驅動實體/模擬 PLC 燈號與 3D 入料槽）",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        var simBtnFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            Padding = new Padding(4, 12, 4, 4)
+        };
+
+        btnVisionSimYellow = new Button
+        {
+            Text = "🟡 模擬 Yellow (亮黃燈 Y16 + 黃色入料)",
+            Size = new Size(255, 42),
+            Margin = new Padding(0, 0, 10, 10),
+            BackColor = Color.FromArgb(202, 138, 4),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnVisionSimYellow.FlatAppearance.BorderSize = 0;
+        btnVisionSimYellow.Click += (_, _) => TriggerLocalVisionTest("Yellow");
+
+        btnVisionSimSilver = new Button
+        {
+            Text = "🔴 模擬 Silver (亮紅燈 Y15 + 銀色入料)",
+            Size = new Size(255, 42),
+            Margin = new Padding(0, 0, 10, 10),
+            BackColor = Color.FromArgb(220, 38, 38),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnVisionSimSilver.FlatAppearance.BorderSize = 0;
+        btnVisionSimSilver.Click += (_, _) => TriggerLocalVisionTest("Silver");
+
+        btnVisionSimNull = new Button
+        {
+            Text = "⚫ 模擬 NULL (不亮燈)",
+            Size = new Size(190, 42),
+            Margin = new Padding(0, 0, 10, 10),
+            BackColor = Color.FromArgb(71, 85, 105),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnVisionSimNull.FlatAppearance.BorderSize = 0;
+        btnVisionSimNull.Click += (_, _) => TriggerLocalVisionTest("NULL");
+
+        btnVisionReleaseControl = new Button
+        {
+            Text = "釋放視覺燈號控制",
+            Size = new Size(170, 42),
+            Margin = new Padding(0, 0, 10, 10),
+            BackColor = Color.FromArgb(226, 232, 240),
+            ForeColor = Color.FromArgb(15, 23, 42),
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnVisionReleaseControl.FlatAppearance.BorderSize = 0;
+        btnVisionReleaseControl.Click += (_, _) => ReleaseLocalVisionControl();
+
+        simBtnFlow.Controls.AddRange([btnVisionSimYellow, btnVisionSimSilver, btnVisionSimNull, btnVisionReleaseControl]);
+        grpSim.Controls.Add(simBtnFlow);
+
+        // 右下：三色警示燈同步監視
+        var grpLamps = new GroupBox
+        {
+            Text = "PLC 三色警示燈即時輸出 (Y15 / Y16 / Y17)",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        var lampGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1
+        };
+        lampGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+        lampGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+        lampGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34F));
+        lampGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        lampVisionRed = new IndicatorLamp
+        {
+            LabelText = "Y15 紅燈 (Silver)",
+            OnColor = Color.FromArgb(239, 68, 68),
+            Dock = DockStyle.Fill
+        };
+        lampVisionYellow = new IndicatorLamp
+        {
+            LabelText = "Y16 黃燈 (Yellow)",
+            OnColor = Color.FromArgb(245, 158, 11),
+            Dock = DockStyle.Fill
+        };
+        lampVisionGreen = new IndicatorLamp
+        {
+            LabelText = "Y17 綠燈 (待機)",
+            OnColor = Color.FromArgb(34, 197, 94),
+            Dock = DockStyle.Fill
+        };
+
+        lampGrid.Controls.Add(lampVisionRed, 0, 0);
+        lampGrid.Controls.Add(lampVisionYellow, 1, 0);
+        lampGrid.Controls.Add(lampVisionGreen, 2, 0);
+        grpLamps.Controls.Add(lampGrid);
+
+        root.Controls.Add(grpLaunch, 0, 0);
+        root.Controls.Add(grpStatus, 1, 0);
+        root.Controls.Add(grpSim, 0, 1);
+        root.Controls.Add(grpLamps, 1, 1);
+        tabVision.Controls.Add(root);
     }
 }

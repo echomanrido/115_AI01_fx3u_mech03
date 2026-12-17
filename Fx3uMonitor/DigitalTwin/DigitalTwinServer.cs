@@ -56,6 +56,8 @@ public sealed class DigitalTwinServer : IDisposable
 
     public event Action<string>? LogEmitted;
 
+    public event Action<VisionCommandDto>? VisionCommandReceived;
+
     public DigitalTwinServer(int port = DefaultPort, string? webRootDirectory = null)
     {
         if (port is <= 0 or > 65535)
@@ -272,6 +274,13 @@ public sealed class DigitalTwinServer : IDisposable
                 return;
             }
 
+            // 2.2. 視覺辨識控制路由：POST /api/vision
+            if (normalizedPath.Equals("/api/vision", StringComparison.OrdinalIgnoreCase))
+            {
+                await HandleApiVisionAsync(context, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             // 2.5. 原始碼反白追蹤查詢路由：GET /api/source?lang=cs|js
             if (normalizedPath.Equals("/api/source", StringComparison.OrdinalIgnoreCase))
             {
@@ -314,6 +323,57 @@ public sealed class DigitalTwinServer : IDisposable
         response.ContentType = "application/json; charset=utf-8";
         response.ContentLength64 = payload.Length;
         await response.OutputStream.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
+        response.Close();
+    }
+
+    private async Task HandleApiVisionAsync(HttpListenerContext context, CancellationToken cancellationToken)
+    {
+        HttpListenerResponse response = context.Response;
+        response.Headers["Access-Control-Allow-Origin"] = "*";
+        response.Headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+        response.Headers["Access-Control-Allow-Headers"] = "Content-Type";
+        response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+
+        if (context.Request.HttpMethod.Equals("OPTIONS", StringComparison.OrdinalIgnoreCase))
+        {
+            response.StatusCode = (int)HttpStatusCode.NoContent;
+            response.Close();
+            return;
+        }
+
+        if (!context.Request.HttpMethod.Equals("POST", StringComparison.OrdinalIgnoreCase))
+        {
+            TrySendTextResponse(response, HttpStatusCode.MethodNotAllowed, "僅支援 POST /api/vision。");
+            return;
+        }
+
+        VisionCommandDto? cmd;
+        try
+        {
+            using var reader = new StreamReader(context.Request.InputStream, context.Request.ContentEncoding ?? Encoding.UTF8);
+            string body = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+            cmd = JsonSerializer.Deserialize<VisionCommandDto>(body, DigitalTwinStateDto.SerializerOptions);
+        }
+        catch (Exception ex)
+        {
+            TrySendTextResponse(response, HttpStatusCode.BadRequest, $"無效的 JSON 格式：{ex.Message}");
+            return;
+        }
+
+        if (cmd is null)
+        {
+            TrySendTextResponse(response, HttpStatusCode.BadRequest, "缺少視覺指令內容。");
+            return;
+        }
+
+        cmd.Label = DigitalTwinStateDto.NormalizeVisionLabel(cmd.Label);
+        VisionCommandReceived?.Invoke(cmd);
+
+        byte[] okPayload = Encoding.UTF8.GetBytes("{\"ok\":true}");
+        response.StatusCode = (int)HttpStatusCode.OK;
+        response.ContentType = "application/json; charset=utf-8";
+        response.ContentLength64 = okPayload.Length;
+        await response.OutputStream.WriteAsync(okPayload, cancellationToken).ConfigureAwait(false);
         response.Close();
     }
 
