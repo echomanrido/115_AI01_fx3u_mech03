@@ -36,6 +36,18 @@ partial class MainForm
     private TabPage tabManual = null!;
     private TabPage tabAuto = null!;
     private TabPage tabVision = null!;
+    private TabPage tabWebServer = null!;
+
+    // ===== 頁籤 4：Web Server (HTTPS 網路連線) =====
+    private NumericUpDown nudWebHttpPort = null!;
+    private CheckBox chkWebEnableHttps = null!;
+    private NumericUpDown nudWebHttpsPort = null!;
+    private CheckBox chkWebListenLan = null!;
+    private Button btnWebServerToggle = null!;
+    private Button btnWebOpenSelectedUrl = null!;
+    private Button btnWebCopySelectedUrl = null!;
+    private Label lblWebServerStatus = null!;
+    private ListBox lstWebServerUrls = null!;
 
     // ===== 頁籤 3：視覺辨識 (Step 4) =====
     private Label lblVisionModelUrl = null!;
@@ -476,13 +488,21 @@ partial class MainForm
             Padding = new Padding(10)
         };
 
+        tabWebServer = new TabPage("Web Server (HTTPS)")
+        {
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(10)
+        };
+
         BuildManualTab();
         BuildAutoTab();
         BuildVisionTab();
+        BuildWebServerTab();
 
         tabMain.TabPages.Add(tabManual);
         tabMain.TabPages.Add(tabAuto);
         tabMain.TabPages.Add(tabVision);
+        tabMain.TabPages.Add(tabWebServer);
         pnlCenterHost.Controls.Add(tabMain);
 
         pollTimer.Interval = 50;
@@ -1368,5 +1388,204 @@ partial class MainForm
         root.Controls.Add(grpSim, 0, 1);
         root.Controls.Add(grpLamps, 1, 1);
         tabVision.Controls.Add(root);
+    }
+
+    private void BuildWebServerTab()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Color.FromArgb(241, 245, 249)
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 165F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        // 上方：伺服器設定與啟停控制
+        var grpConfig = new GroupBox
+        {
+            Text = "內建 Web Server 設定（支援 HTTPS / WSS 與區域網路連線）",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        var row1 = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 38,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+
+        var lblHttpPort = new Label
+        {
+            Text = "HTTP 埠號：",
+            AutoSize = true,
+            Margin = new Padding(0, 5, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+
+        nudWebHttpPort = new NumericUpDown
+        {
+            Width = 76,
+            Minimum = 1,
+            Maximum = 65535,
+            Value = DigitalTwin.DigitalTwinServer.DefaultPort,
+            Margin = new Padding(0, 2, 16, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+
+        chkWebEnableHttps = new CheckBox
+        {
+            Text = "啟用 HTTPS (自動產生自簽憑證)",
+            AutoSize = true,
+            Checked = true,
+            Margin = new Padding(0, 4, 8, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(15, 118, 110)
+        };
+        chkWebEnableHttps.CheckedChanged += (_, _) => nudWebHttpsPort.Enabled = chkWebEnableHttps.Checked;
+
+        var lblHttpsPort = new Label
+        {
+            Text = "HTTPS 埠號：",
+            AutoSize = true,
+            Margin = new Padding(4, 5, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+
+        nudWebHttpsPort = new NumericUpDown
+        {
+            Width = 76,
+            Minimum = 1,
+            Maximum = 65535,
+            Value = DigitalTwin.DigitalTwinServer.DefaultHttpsPort,
+            Margin = new Padding(0, 2, 16, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+
+        chkWebListenLan = new CheckBox
+        {
+            Text = "允許區域網路連線 (0.0.0.0)",
+            AutoSize = true,
+            Checked = true,
+            Margin = new Padding(0, 4, 0, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(37, 99, 235)
+        };
+
+        row1.Controls.AddRange([lblHttpPort, nudWebHttpPort, chkWebEnableHttps, lblHttpsPort, nudWebHttpsPort, chkWebListenLan]);
+
+        var row2 = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 46,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(0, 6, 0, 0)
+        };
+
+        btnWebServerToggle = new Button
+        {
+            Text = "▶ 啟動 Web Server (HTTPS)",
+            Size = new Size(210, 34),
+            Margin = new Padding(0, 0, 14, 0),
+            BackColor = Color.FromArgb(22, 163, 74),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnWebServerToggle.FlatAppearance.BorderSize = 0;
+        btnWebServerToggle.Click += BtnWebServerToggle_Click;
+
+        lblWebServerStatus = new Label
+        {
+            Text = "狀態：尚未啟動",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 0, 0),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        row2.Controls.AddRange([btnWebServerToggle, lblWebServerStatus]);
+
+        var lblHint = new Label
+        {
+            Text = "說明：手機或區網電腦透過 HTTPS 開啟視覺頁即可使用攝影機（首次連線若出現自簽憑證警告，請點「進階 → 繼續前往」；若無法連線請允許 Windows 防火牆）。",
+            Dock = DockStyle.Fill,
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+        };
+
+        grpConfig.Controls.Add(lblHint);
+        grpConfig.Controls.Add(row2);
+        grpConfig.Controls.Add(row1);
+
+        // 下方：可用連線網址清單
+        var grpUrls = new GroupBox
+        {
+            Text = "可用網路連線網址（雙擊或點按鈕開啟／複製）",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        var urlActionFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 42,
+            FlowDirection = FlowDirection.LeftToRight,
+            Padding = new Padding(0, 6, 0, 0)
+        };
+
+        btnWebOpenSelectedUrl = new Button
+        {
+            Text = "🌐 以瀏覽器開啟所選網址",
+            Size = new Size(190, 32),
+            Margin = new Padding(0, 0, 10, 0),
+            BackColor = Color.FromArgb(14, 116, 144),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnWebOpenSelectedUrl.FlatAppearance.BorderSize = 0;
+        btnWebOpenSelectedUrl.Click += BtnWebOpenSelectedUrl_Click;
+
+        btnWebCopySelectedUrl = new Button
+        {
+            Text = "📋 複製所選網址",
+            Size = new Size(140, 32),
+            BackColor = Color.FromArgb(51, 65, 85),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnWebCopySelectedUrl.FlatAppearance.BorderSize = 0;
+        btnWebCopySelectedUrl.Click += BtnWebCopySelectedUrl_Click;
+
+        urlActionFlow.Controls.AddRange([btnWebOpenSelectedUrl, btnWebCopySelectedUrl]);
+
+        lstWebServerUrls = new ListBox
+        {
+            Dock = DockStyle.Fill,
+            Font = new Font("Consolas", 10.5F, FontStyle.Regular),
+            IntegralHeight = false
+        };
+        lstWebServerUrls.DoubleClick += BtnWebOpenSelectedUrl_Click;
+
+        grpUrls.Controls.Add(lstWebServerUrls);
+        grpUrls.Controls.Add(urlActionFlow);
+
+        root.Controls.Add(grpConfig, 0, 0);
+        root.Controls.Add(grpUrls, 0, 1);
+        tabWebServer.Controls.Add(root);
     }
 }

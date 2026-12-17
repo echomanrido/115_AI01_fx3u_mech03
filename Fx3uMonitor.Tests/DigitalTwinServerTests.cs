@@ -311,4 +311,102 @@ public class DigitalTwinServerTests
         Assert.Equal("plastic", received.Material);
         Assert.Equal("left", received.NotchSide);
     }
+
+    [Fact]
+    public async Task HttpsAndWss_SelfSignedServer_ServesApiStaticAndSecureWebSocket()
+    {
+        int httpPort = GetFreeTcpPort();
+        int httpsPort = GetFreeTcpPort();
+        while (httpsPort == httpPort)
+        {
+            httpsPort = GetFreeTcpPort();
+        }
+
+        using var server = new DigitalTwinServer(
+            port: httpPort,
+            webRootDirectory: LocateWeb3DDirectory(),
+            httpsPort: httpsPort,
+            listenOnAnyIp: true);
+        server.Start();
+
+        Assert.True(server.IsRunning);
+        Assert.True(server.IsHttpsEnabled);
+        Assert.Equal($"https://localhost:{httpsPort}/", server.HttpsBaseUrl);
+        Assert.Contains($"https://localhost:{httpsPort}/vision.html", server.GetAccessibleUrls());
+
+        // 1. 透過 HTTPS 查詢 /api/state 與 /vision.html（測試端接受自簽憑證）
+        using var handler = new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+        };
+        using var httpsClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri(server.HttpsBaseUrl!)
+        };
+
+        using HttpResponseMessage stateResp = await httpsClient.GetAsync("/api/state");
+        Assert.Equal(HttpStatusCode.OK, stateResp.StatusCode);
+        string stateJson = await stateResp.Content.ReadAsStringAsync();
+        using (JsonDocument doc = JsonDocument.Parse(stateJson))
+        {
+            Assert.True(doc.RootElement.TryGetProperty("visionLabel", out _));
+        }
+
+        using HttpResponseMessage visionHtmlResp = await httpsClient.GetAsync("/vision.html");
+        Assert.Equal(HttpStatusCode.OK, visionHtmlResp.StatusCode);
+
+        // 2. 透過 WSS 建立加密 WebSocket 連線並接收即時廣播
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var wss = new ClientWebSocket();
+        wss.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+
+        await wss.ConnectAsync(new Uri($"wss://localhost:{httpsPort}/ws"), cts.Token);
+        string initialMsg = await ReceiveTextMessageAsync(wss, cts.Token);
+        Assert.Contains("sfcStepCode", initialMsg);
+
+        await wss.CloseAsync(WebSocketCloseStatus.NormalClosure, "https test done", cts.Token);
+    }
+
+    [Fact]
+    public async Task MonitorEndpoints_PortsControlAndMonitorHtml_WorkCorrectly()
+    {
+        int port = GetFreeTcpPort();
+        using var server = new DigitalTwinServer(port, LocateWeb3DDirectory());
+        server.AvailablePortsProvider = () => ["COM3", "COM7"];
+        RemoteControlCommandDto? capturedCmd = null;
+        server.RemoteControlHandler = cmd =>
+        {
+            capturedCmd = cmd;
+            return Task.FromResult(RemoteControlResultDto.Success($"已執行 {cmd.Action}"));
+        };
+        server.Start();
+
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl) };
+
+        // 1. monitor.html 靜態頁可正常載入
+        using HttpResponseMessage pageResp = await http.GetAsync("/monitor.html");
+        Assert.Equal(HttpStatusCode.OK, pageResp.StatusCode);
+
+        // 2. GET /api/ports 回傳 COM Port 清單
+        using HttpResponseMessage portsResp = await http.GetAsync("/api/ports");
+        Assert.Equal(HttpStatusCode.OK, portsResp.StatusCode);
+        string portsJson = await portsResp.Content.ReadAsStringAsync();
+        using (JsonDocument doc = JsonDocument.Parse(portsJson))
+        {
+            JsonElement ports = doc.RootElement.GetProperty("ports");
+            Assert.Equal(2, ports.GetArrayLength());
+            Assert.Equal("COM3", ports[0].GetString());
+        }
+
+        // 3. POST /api/control 觸發遠端控制處理常式
+        var ctrlPayload = new StringContent(
+            """{"action":"connect","mode":"simulator"}""",
+            Encoding.UTF8,
+            "application/json");
+        using HttpResponseMessage ctrlResp = await http.PostAsync("/api/control", ctrlPayload);
+        Assert.Equal(HttpStatusCode.OK, ctrlResp.StatusCode);
+        Assert.NotNull(capturedCmd);
+        Assert.Equal("connect", capturedCmd!.Action);
+        Assert.Equal("simulator", capturedCmd.Mode);
+    }
 }

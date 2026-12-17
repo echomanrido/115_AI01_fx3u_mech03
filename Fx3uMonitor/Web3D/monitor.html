@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FX3U 遠端監控介面 — 連線 / 啟動 / 全部 X·Y 狀態</title>
+  <style>
+    :root {
+      --bg: #080d16;
+      --panel: #10192b;
+      --card: #162238;
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #2563eb;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #12203b 0%, var(--bg) 62%);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      padding: 16px;
+    }
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 18px;
+    }
+    .header h1 { font-size: 18px; }
+    .header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(100, 116, 139, 0.25);
+      border: 1px solid var(--border);
+    }
+    .pill.ws { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
+    .pill.poll { background: rgba(245, 158, 11, 0.18); color: #fde047; border-color: rgba(245, 158, 11, 0.45); }
+    .pill.off { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+    .nav-link {
+      text-decoration: none;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: #0e7490;
+    }
+    .nav-link.amber { background: #b45309; }
+
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) { .top-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title h2 { font-size: 14.5px; color: var(--cyan); }
+    .card-hint { font-size: 11.5px; color: var(--muted); }
+
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    select, button {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+    select {
+      padding: 7px 10px;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      min-width: 110px;
+    }
+    button {
+      border: none;
+      padding: 8px 14px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--blue);
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.08s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-green { background: #16a34a; }
+    .btn-red { background: #dc2626; }
+    .btn-amber { background: #d97706; }
+    .btn-slate { background: #334155; }
+    .btn-chip {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      padding: 6px 11px;
+      font-size: 12.5px;
+    }
+    .btn-chip.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    .radio-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .status-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .status-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .step-badge {
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .toast {
+      font-size: 12px;
+      color: #93c5fd;
+      min-height: 18px;
+    }
+    .toast.err { color: #fca5a5; }
+
+    /* ===== X / Y 16 點監控矩陣 ===== */
+    .io-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 1000px) { .io-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .io-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .io-cell {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+      user-select: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .io-cell.clickable { cursor: pointer; }
+    .io-cell.clickable:hover { border-color: var(--cyan); background: #1d2d4a; }
+    .io-cell.on { border-color: rgba(34, 197, 94, 0.65); background: rgba(22, 163, 74, 0.14); }
+    .io-cell.on-red { border-color: rgba(239, 68, 68, 0.75); background: rgba(220, 38, 38, 0.16); }
+    .io-cell.on-amber { border-color: rgba(245, 158, 11, 0.75); background: rgba(217, 119, 6, 0.16); }
+
+    .led {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 32%, #475569, #1e293b);
+      border: 2px solid #334155;
+      transition: all 0.12s ease;
+    }
+    .io-cell.on .led {
+      background: radial-gradient(circle at 32% 32%, #86efac, #16a34a);
+      border-color: #bbf7d0;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.85);
+    }
+    .io-cell.on-red .led {
+      background: radial-gradient(circle at 32% 32%, #fca5a5, #dc2626);
+      border-color: #fecaca;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.9);
+    }
+    .io-cell.on-amber .led {
+      background: radial-gradient(circle at 32% 32%, #fde047, #d97706);
+      border-color: #fef08a;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.9);
+    }
+    .io-code { font-size: 13px; font-weight: 800; letter-spacing: 0.03em; }
+    .io-desc { font-size: 11px; color: var(--muted); min-height: 15px; }
+    .io-state-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(100, 116, 139, 0.28);
+      color: #cbd5e1;
+    }
+    .io-cell.on .io-state-tag,
+    .io-cell.on-red .io-state-tag,
+    .io-cell.on-amber .io-state-tag {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>📡 FX3U Web 遠端監控中心</h1>
+        <p>支援 HTTPS / WSS 網路連線 · 遠端 PLC 連線與啟動控制 · 完整 X0~X17 / Y0~Y17 即時狀態</p>
+      </div>
+      <div class="header-right">
+        <span id="ws-pill" class="pill off">未連線</span>
+        <a class="nav-link" href="/" target="_blank">🧊 3D 數位孿生</a>
+        <a class="nav-link amber" href="/vision.html" target="_blank">📷 視覺辨識</a>
+      </div>
+    </header>
+
+    <div class="top-grid">
+      <!-- 1. PLC 連線控制 -->
+      <section class="card">
+        <div class="card-title">
+          <h2>1. PLC 連線控制</h2>
+          <span id="plc-conn-badge" class="pill off">PLC 未連線</span>
+        </div>
+
+        <div class="row">
+          <label class="radio-pill">
+            <input type="radio" name="conn-mode" value="serial" id="rdo-serial" checked />
+            <span>實體 PLC (Serial Port)</span>
+          </label>
+          <label class="radio-pill">
+            <input type="radio" name="conn-mode" value="simulator" id="rdo-sim" />
+            <span>模擬器模式 (無硬體測試)</span>
+          </label>
+        </div>
+
+        <div class="row">
+          <select id="sel-port" title="選擇 COM Port">
+            <option value="">掃描中…</option>
+          </select>
+          <button id="btn-refresh-ports" class="btn-slate" type="button">↻ 重新掃描</button>
+          <button id="btn-connect" class="btn-green" type="button">連線 PLC</button>
+        </div>
+
+        <div class="status-box">
+          <div class="status-line">
+            <span style="font-size:12px;color:var(--muted);">連線資訊</span>
+            <strong id="lbl-conn-info" style="font-size:12.5px;">尚未連線</strong>
+          </div>
+          <div class="status-line">
+            <span style="font-size:12px;color:var(--muted);">視覺辨識狀態</span>
+            <strong id="lbl-vision-info" style="font-size:12.5px;">未啟用</strong>
+          </div>
+          <div class="status-line">
+            <span style="font-size:12px;color:var(--muted);">最後更新</span>
+            <span id="lbl-timestamp" style="font-size:12px;color:var(--muted);">—</span>
+          </div>
+        </div>
+        <div id="toast-msg" class="toast"></div>
+      </section>
+
+      <!-- 2. 啟動與自動控制 -->
+      <section class="card">
+        <div class="card-title">
+          <h2>2. 啟動與自動控制 (Step 2)</h2>
+          <span id="step-badge" class="step-badge">STEP: IDLE</span>
+        </div>
+
+        <div class="row">
+          <button id="btn-auto-toggle" class="btn-green" type="button" disabled>▶ 啟動自動控制</button>
+          <button id="btn-start-pulse" class="btn-amber" type="button" disabled>🚀 啟動 / 復歸 (ST/RST)</button>
+          <button id="btn-ems" class="btn-red" type="button" disabled>⚠ 緊急停止 (EMS)</button>
+        </div>
+
+        <div class="row">
+          <span style="font-size:12px;color:var(--muted);">主模式 (COS1)：</span>
+          <button id="btn-mode-homing" class="btn-chip active" type="button">復歸模式 (OFF)</button>
+          <button id="btn-mode-work" class="btn-chip" type="button">工作模式 (ON)</button>
+        </div>
+
+        <div class="row">
+          <span style="font-size:12px;color:var(--muted);">子模式 (COS2)：</span>
+          <button id="btn-sub-single" class="btn-chip active" type="button">單一循環</button>
+          <button id="btn-sub-cont" class="btn-chip" type="button">連續循環 (4件)</button>
+          <button id="btn-sub-tuning" class="btn-chip" type="button">調機步進</button>
+        </div>
+
+        <div class="status-box">
+          <div class="status-line">
+            <strong id="lbl-state-name" style="font-size:13.5px;">尚未連線</strong>
+            <span id="lbl-origin-cycle" style="font-size:12px;color:var(--cyan);">非原點 · 0 / 1 件</span>
+          </div>
+          <div id="lbl-status-msg" style="font-size:12px;color:var(--muted);">等待連線至 PLC…</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. 所有輸入 X0~X17 -->
+    <section class="card">
+      <div class="card-title">
+        <h2>3. 輸入接點狀態監控 X0~X7 / X10~X17（共 16 點）</h2>
+        <span id="x-hint" class="card-hint">即時監控中（模擬器模式下可直接點擊切換模擬輸入）</span>
+      </div>
+      <div id="x-grid" class="io-grid"></div>
+    </section>
+
+    <!-- 4. 所有輸出 Y0~Y17 -->
+    <section class="card">
+      <div class="card-title">
+        <h2>4. 輸出接點狀態監控與手動控制 Y0~Y7 / Y10~Y17（共 16 點）</h2>
+        <span id="y-hint" class="card-hint">手動模式（未啟用自動控制）下可直接點擊任一 Y 點位切換 ON / OFF</span>
+      </div>
+      <div id="y-grid" class="io-grid"></div>
+    </section>
+  </div>
+
+  <script>
+    const X_INFO = [
+      ['X0', 'a1 推料前'], ['X1', 'a0 推料後'], ['X2', 'b0 旋轉0°'], ['X3', 'b1 +90°'],
+      ['X4', 'b2 -90°'], ['X5', 'ps1 真空'], ['X6', 'd0 升降上'], ['X7', 'd1 升降下'],
+      ['X10', 's1 方向'], ['X11', '預留'], ['X12', '預留'], ['X13', 'COS1 模式'],
+      ['X14', 'COS2_L 調機'], ['X15', 'COS2_R 連續'], ['X16', 'ST/RST 鈕'], ['X17', 'EMS (NC)'],
+    ];
+
+    const Y_INFO = [
+      ['Y0', 'A 推料伸出'], ['Y1', '預留'], ['Y2', '無功能'], ['Y3', 'B1 +90°/0°'],
+      ['Y4', 'B2 -90°/0°'], ['Y5', 'C+ 吸盤吸'], ['Y6', 'C- 吸盤放'], ['Y7', 'R1 升降馬達'],
+      ['Y10', '預留'], ['Y11', '預留'], ['Y12', '預留'], ['Y13', '預留'],
+      ['Y14', '預留'], ['Y15', 'RL 紅燈'], ['Y16', 'YL 黃燈'], ['Y17', 'GL 綠燈'],
+    ];
+
+    let latestDto = null;
+    let ws = null;
+    let transport = 'disconnected';
+    let currentSubMode = 'single';
+
+    const elWsPill = document.getElementById('ws-pill');
+    const elPlcBadge = document.getElementById('plc-conn-badge');
+    const elSelPort = document.getElementById('sel-port');
+    const elRdoSerial = document.getElementById('rdo-serial');
+    const elRdoSim = document.getElementById('rdo-sim');
+    const btnConnect = document.getElementById('btn-connect');
+    const btnRefreshPorts = document.getElementById('btn-refresh-ports');
+    const btnAutoToggle = document.getElementById('btn-auto-toggle');
+    const btnStartPulse = document.getElementById('btn-start-pulse');
+    const btnEms = document.getElementById('btn-ems');
+    const elToast = document.getElementById('toast-msg');
+
+    function showToast(msg, isErr = false) {
+      elToast.textContent = msg;
+      elToast.className = `toast ${isErr ? 'err' : ''}`;
+    }
+
+    // 建立 16 點 X / Y 格子
+    const xCells = [];
+    const yCells = [];
+    const xGrid = document.getElementById('x-grid');
+    const yGrid = document.getElementById('y-grid');
+
+    X_INFO.forEach(([code, desc], idx) => {
+      const cell = document.createElement('div');
+      cell.className = 'io-cell';
+      cell.innerHTML = `
+        <div class="led"></div>
+        <div class="io-code">${code}</div>
+        <div class="io-desc">${desc}</div>
+        <span class="io-state-tag">OFF</span>
+      `;
+      cell.addEventListener('click', () => {
+        if (latestDto?.connected && latestDto?.isSimulator) {
+          sendControl({ action: 'toggleSimX', pointIndex: idx });
+        }
+      });
+      xGrid.appendChild(cell);
+      xCells.push(cell);
+    });
+
+    Y_INFO.forEach(([code, desc], idx) => {
+      const cell = document.createElement('div');
+      cell.className = 'io-cell';
+      cell.innerHTML = `
+        <div class="led"></div>
+        <div class="io-code">${code}</div>
+        <div class="io-desc">${desc}</div>
+        <span class="io-state-tag">OFF</span>
+      `;
+      cell.addEventListener('click', () => {
+        if (latestDto?.connected && !latestDto?.autoControlEnabled) {
+          sendControl({ action: 'forceY', pointIndex: idx });
+        }
+      });
+      yGrid.appendChild(cell);
+      yCells.push(cell);
+    });
+
+    async function loadPorts() {
+      try {
+        const res = await fetch('/api/ports', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const prev = elSelPort.value;
+        elSelPort.innerHTML = '';
+        const ports = Array.isArray(data.ports) ? data.ports : [];
+        if (ports.length === 0) {
+          elSelPort.innerHTML = '<option value="">無可用 COM Port</option>';
+        } else {
+          for (const p of ports) {
+            const opt = document.createElement('option');
+            opt.value = p;
+            opt.textContent = p;
+            elSelPort.appendChild(opt);
+          }
+          if (ports.includes(prev)) elSelPort.value = prev;
+        }
+      } catch (err) {
+        showToast(`無法讀取 COM Port：${err.message}`, true);
+      }
+    }
+
+    async function sendControl(payload) {
+      try {
+        const res = await fetch('/api/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        showToast(data.message || (data.ok ? '指令已執行' : '執行失敗'), !data.ok);
+        return data;
+      } catch (err) {
+        showToast(`指令傳送失敗：${err.message}`, true);
+        return { ok: false };
+      }
+    }
+
+    function renderState(dto) {
+      latestDto = dto;
+      const connected = !!dto.connected;
+      const autoOn = !!dto.autoControlEnabled;
+      const isSim = !!dto.isSimulator;
+
+      elPlcBadge.textContent = connected ? (isSim ? '模擬器已連線' : '實體 PLC 已連線') : 'PLC 未連線';
+      elPlcBadge.className = `pill ${connected ? 'ws' : 'off'}`;
+
+      document.getElementById('lbl-conn-info').textContent = dto.connectionInfo || '尚未連線';
+      document.getElementById('lbl-vision-info').textContent = dto.visionEnabled
+        ? `啟用中：${dto.visionLabel || 'NULL'} (${Math.round((dto.visionConfidence || 0) * 100)}%)`
+        : '未啟用';
+      document.getElementById('lbl-timestamp').textContent = dto.timestamp
+        ? new Date(dto.timestamp).toLocaleTimeString('zh-TW', { hour12: false })
+        : '—';
+
+      btnConnect.textContent = connected ? '斷線 PLC' : '連線 PLC';
+      btnConnect.className = connected ? 'btn-red' : 'btn-green';
+      elRdoSerial.disabled = connected;
+      elRdoSim.disabled = connected;
+      elSelPort.disabled = connected || elRdoSim.checked;
+      btnRefreshPorts.disabled = connected;
+
+      btnAutoToggle.disabled = !connected;
+      btnAutoToggle.textContent = autoOn ? '⏹ 停止自動控制' : '▶ 啟動自動控制';
+      btnAutoToggle.className = autoOn ? 'btn-red' : 'btn-green';
+
+      btnStartPulse.disabled = !connected || !autoOn;
+      btnEms.disabled = !connected;
+      btnEms.textContent = dto.softEmsActive ? '⚠ 解除緊急停止 (EMS)' : '⚠ 緊急停止 (EMS)';
+
+      document.getElementById('btn-mode-homing').classList.toggle('active', dto.mainMode !== 'work');
+      document.getElementById('btn-mode-work').classList.toggle('active', dto.mainMode === 'work');
+
+      const subText = dto.workSubMode || '';
+      const subKey = subText.includes('連續') ? 'continuous' : subText.includes('調機') ? 'tuning' : 'single';
+      currentSubMode = subKey;
+      document.getElementById('btn-sub-single').classList.toggle('active', subKey === 'single');
+      document.getElementById('btn-sub-cont').classList.toggle('active', subKey === 'continuous');
+      document.getElementById('btn-sub-tuning').classList.toggle('active', subKey === 'tuning');
+
+      document.getElementById('step-badge').textContent = `STEP: ${dto.sfcStepCode || 'IDLE'}`;
+      document.getElementById('lbl-state-name').textContent = dto.stateName || '尚未連線';
+      document.getElementById('lbl-status-msg').textContent = dto.statusMessage || '';
+      document.getElementById('lbl-origin-cycle').textContent =
+        `${dto.isAtOrigin ? '已回原點' : '非原點'} · ${dto.completedCycles ?? 0} / ${dto.targetCycles ?? 1} 件`;
+
+      const xArr = Array.isArray(dto.x) ? dto.x : [];
+      const yArr = Array.isArray(dto.y) ? dto.y : [];
+
+      xCells.forEach((cell, idx) => {
+        const isOn = !!xArr[idx];
+        cell.className = `io-cell ${isOn ? 'on' : ''} ${connected && isSim ? 'clickable' : ''}`;
+        cell.querySelector('.io-state-tag').textContent = isOn ? 'ON' : 'OFF';
+      });
+
+      yCells.forEach((cell, idx) => {
+        const isOn = !!yArr[idx];
+        let onCls = '';
+        if (isOn) {
+          if (idx === 13) onCls = 'on-red';
+          else if (idx === 14) onCls = 'on-amber';
+          else onCls = 'on';
+        }
+        cell.className = `io-cell ${onCls} ${connected && !autoOn ? 'clickable' : ''}`;
+        cell.querySelector('.io-state-tag').textContent = isOn ? 'ON' : 'OFF';
+      });
+    }
+
+    // 事件綁定
+    btnRefreshPorts.addEventListener('click', loadPorts);
+    elRdoSerial.addEventListener('change', () => { elSelPort.disabled = elRdoSim.checked; });
+    elRdoSim.addEventListener('change', () => { elSelPort.disabled = elRdoSim.checked; });
+
+    btnConnect.addEventListener('click', () => {
+      if (latestDto?.connected) {
+        sendControl({ action: 'disconnect' });
+      } else {
+        const mode = elRdoSim.checked ? 'simulator' : 'serial';
+        sendControl({ action: 'connect', mode, portName: elSelPort.value });
+      }
+    });
+
+    btnAutoToggle.addEventListener('click', () => {
+      sendControl({ action: latestDto?.autoControlEnabled ? 'autoStop' : 'autoStart' });
+    });
+
+    btnStartPulse.addEventListener('click', () => sendControl({ action: 'startPulse' }));
+    btnEms.addEventListener('click', () => sendControl({ action: 'ems', value: !latestDto?.softEmsActive }));
+
+    document.getElementById('btn-mode-homing').addEventListener('click', () =>
+      sendControl({ action: 'panelMode', mainMode: 'homing', subMode: currentSubMode }));
+    document.getElementById('btn-mode-work').addEventListener('click', () =>
+      sendControl({ action: 'panelMode', mainMode: 'work', subMode: currentSubMode }));
+    document.getElementById('btn-sub-single').addEventListener('click', () =>
+      sendControl({ action: 'panelMode', mainMode: latestDto?.mainMode || 'homing', subMode: 'single' }));
+    document.getElementById('btn-sub-cont').addEventListener('click', () =>
+      sendControl({ action: 'panelMode', mainMode: latestDto?.mainMode || 'homing', subMode: 'continuous' }));
+    document.getElementById('btn-sub-tuning').addEventListener('click', () =>
+      sendControl({ action: 'panelMode', mainMode: latestDto?.mainMode || 'homing', subMode: 'tuning' }));
+
+    // WebSocket + HTTP 輪詢降級
+    function setTransport(mode) {
+      transport = mode;
+      if (mode === 'ws') {
+        elWsPill.textContent = window.location.protocol === 'https:' ? 'WSS 即時連線' : 'WS 即時連線';
+        elWsPill.className = 'pill ws';
+      } else if (mode === 'poll') {
+        elWsPill.textContent = 'HTTP 輪詢中';
+        elWsPill.className = 'pill poll';
+      } else {
+        elWsPill.textContent = '未連線';
+        elWsPill.className = 'pill off';
+      }
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = `${proto}//${window.location.host}/ws`;
+      try {
+        ws = new WebSocket(url);
+      } catch (_) {
+        setTransport('disconnected');
+        return;
+      }
+
+      ws.onopen = () => setTransport('ws');
+      ws.onmessage = (ev) => {
+        try {
+          renderState(JSON.parse(ev.data));
+        } catch (_) {}
+      };
+      ws.onclose = () => {
+        ws = null;
+        if (transport === 'ws') setTransport('disconnected');
+        setTimeout(connectWs, 2000);
+      };
+      ws.onerror = () => {
+        if (ws) try { ws.close(); } catch (_) {}
+      };
+    }
+
+    async function pollFallback() {
+      if (transport === 'ws') return;
+      try {
+        const res = await fetch('/api/state', { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        renderState(await res.json());
+        if (transport !== 'ws') setTransport('poll');
+      } catch (_) {
+        if (transport !== 'ws') setTransport('disconnected');
+      }
+    }
+
+    loadPorts();
+    connectWs();
+    setInterval(pollFallback, 500);
+  </script>
+</body>
+</html>

@@ -81,6 +81,15 @@ public sealed class DigitalTwinStateDto
     [JsonPropertyName("visionFeedNotchSide")]
     public string? VisionFeedNotchSide { get; set; }
 
+    [JsonPropertyName("isSimulator")]
+    public bool IsSimulator { get; set; }
+
+    [JsonPropertyName("softEmsActive")]
+    public bool SoftEmsActive { get; set; }
+
+    [JsonPropertyName("mainMode")]
+    public string MainMode { get; set; } = "homing";
+
     /// <summary>
     /// 建立預設初始狀態（確保 X/Y 陣列長度固定為 16）。
     /// </summary>
@@ -106,7 +115,10 @@ public sealed class DigitalTwinStateDto
         VisionConfidence = 0,
         VisionFeedSeq = 0,
         VisionFeedMaterial = null,
-        VisionFeedNotchSide = null
+        VisionFeedNotchSide = null,
+        IsSimulator = false,
+        SoftEmsActive = false,
+        MainMode = "homing"
     };
 
     /// <summary>
@@ -188,4 +200,47 @@ public sealed class VisionCommandDto
 
     [JsonPropertyName("notchSide")]
     public string? NotchSide { get; set; }
+}
+
+/// <summary>
+/// Web 遠端監控介面傳送至後端之控制指令 DTO（連線、啟動、模式切換、強制 Y、模擬 X）。
+/// </summary>
+public sealed class RemoteControlCommandDto
+{
+    [JsonPropertyName("action")]
+    public string Action { get; set; } = string.Empty;
+
+    [JsonPropertyName("mode")]
+    public string? Mode { get; set; }
+
+    [JsonPropertyName("portName")]
+    public string? PortName { get; set; }
+
+    [JsonPropertyName("mainMode")]
+    public string? MainMode { get; set; }
+
+    [JsonPropertyName("subMode")]
+    public string? SubMode { get; set; }
+
+    [JsonPropertyName("pointIndex")]
+    public int? PointIndex { get; set; }
+
+    [JsonPropertyName("value")]
+    public bool? Value { get; set; }
+}
+
+/// <summary>
+/// Web 遠端監控控制指令之執行結果 DTO。
+/// </summary>
+public sealed class RemoteControlResultDto
+{
+    [JsonPropertyName("ok")]
+    public bool Ok { get; set; }
+
+    [JsonPropertyName("message")]
+    public string Message { get; set; } = string.Empty;
+
+    public static RemoteControlResultDto Success(string message = "OK") => new() { Ok = true, Message = message };
+
+    public static RemoteControlResultDto Fail(string message) => new() { Ok = false, Message = message };
 }

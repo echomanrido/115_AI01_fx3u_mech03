@@ -322,9 +322,19 @@ public partial class MainForm : Form
     {
         if (_digitalTwinServer is null)
         {
-            _digitalTwinServer = new DigitalTwinServer();
+            int httpPort = (int)nudWebHttpPort.Value;
+            int? httpsPort = chkWebEnableHttps.Checked ? (int)nudWebHttpsPort.Value : null;
+            bool listenLan = chkWebListenLan.Checked;
+
+            _digitalTwinServer = new DigitalTwinServer(
+                port: httpPort,
+                webRootDirectory: null,
+                httpsPort: httpsPort,
+                listenOnAnyIp: listenLan);
             _digitalTwinServer.LogEmitted += AppendLog;
             _digitalTwinServer.VisionCommandReceived += OnVisionCommandReceived;
+            _digitalTwinServer.AvailablePortsProvider = Fx3uSerialClient.GetAvailablePorts;
+            _digitalTwinServer.RemoteControlHandler = HandleRemoteControlAsync;
         }
 
         if (!_digitalTwinServer.IsRunning)
@@ -332,6 +342,129 @@ public partial class MainForm : Form
             _digitalTwinServer.Start();
             btnOpenDigitalTwin.BackColor = Color.FromArgb(15, 118, 110);
             BroadcastDigitalTwinState();
+        }
+
+        UpdateWebServerTabUi();
+    }
+
+    private void BtnWebServerToggle_Click(object? sender, EventArgs e)
+    {
+        if (_digitalTwinServer is { IsRunning: true })
+        {
+            StopAndDisposeDigitalTwinServer();
+            btnOpenDigitalTwin.BackColor = Color.FromArgb(14, 116, 144);
+            UpdateWebServerTabUi();
+            return;
+        }
+
+        try
+        {
+            if (chkWebEnableHttps.Checked && nudWebHttpPort.Value == nudWebHttpsPort.Value)
+            {
+                MessageBox.Show("HTTP 與 HTTPS 連接埠號不可相同，請修改後再啟動。", "設定錯誤", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // 停止舊實例以套用最新埠號與網路設定
+            StopAndDisposeDigitalTwinServer();
+            EnsureDigitalTwinServerStarted();
+        }
+        catch (Exception ex)
+        {
+            StopAndDisposeDigitalTwinServer();
+            UpdateWebServerTabUi();
+            AppendLog($"[錯誤] 啟動 Web Server 失敗：{ex.Message}");
+            MessageBox.Show($"無法啟動 Web Server：\n{ex.Message}", "Web Server 錯誤", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void BtnWebOpenSelectedUrl_Click(object? sender, EventArgs e)
+    {
+        string? url = lstWebServerUrls.SelectedItem as string;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            if (lstWebServerUrls.Items.Count > 0)
+            {
+                url = lstWebServerUrls.Items[0]?.ToString();
+            }
+            else
+            {
+                MessageBox.Show("請先啟動 Web Server。", "尚未啟動", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[錯誤] 無法開啟網址 {url}：{ex.Message}");
+        }
+    }
+
+    private void BtnWebCopySelectedUrl_Click(object? sender, EventArgs e)
+    {
+        string? url = lstWebServerUrls.SelectedItem as string
+                      ?? (lstWebServerUrls.Items.Count > 0 ? lstWebServerUrls.Items[0]?.ToString() : null);
+
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        Clipboard.SetText(url);
+        AppendLog($"[Web Server] 已複製網址：{url}");
+    }
+
+    private void UpdateWebServerTabUi()
+    {
+        bool running = _digitalTwinServer is { IsRunning: true };
+
+        nudWebHttpPort.Enabled = !running;
+        chkWebEnableHttps.Enabled = !running;
+        nudWebHttpsPort.Enabled = !running && chkWebEnableHttps.Checked;
+        chkWebListenLan.Enabled = !running;
+
+        btnWebServerToggle.Text = running ? "⏹ 停止 Web Server" : "▶ 啟動 Web Server (HTTPS)";
+        btnWebServerToggle.BackColor = running
+            ? Color.FromArgb(220, 38, 38)
+            : Color.FromArgb(22, 163, 74);
+
+        if (running && _digitalTwinServer is not null)
+        {
+            string httpsDesc = _digitalTwinServer.IsHttpsEnabled
+                ? $"HTTPS:{_digitalTwinServer.HttpsPort}"
+                : "HTTPS 關閉";
+            string scopeDesc = _digitalTwinServer.ListenOnAnyIp ? "區網 0.0.0.0" : "僅本機";
+            lblWebServerStatus.Text = $"狀態：運行中（HTTP:{_digitalTwinServer.Port} / {httpsDesc} / {scopeDesc} / WS 連線數：{_digitalTwinServer.ConnectedWebSocketCount}）";
+            lblWebServerStatus.ForeColor = Color.FromArgb(21, 128, 61);
+
+            IReadOnlyList<string> urls = _digitalTwinServer.GetAccessibleUrls();
+            if (lstWebServerUrls.Items.Count != urls.Count)
+            {
+                lstWebServerUrls.Items.Clear();
+                foreach (string u in urls)
+                {
+                    lstWebServerUrls.Items.Add(u);
+                }
+                if (lstWebServerUrls.Items.Count > 0)
+                {
+                    lstWebServerUrls.SelectedIndex = 0;
+                }
+            }
+        }
+        else
+        {
+            lblWebServerStatus.Text = "狀態：尚未啟動";
+            lblWebServerStatus.ForeColor = Color.FromArgb(100, 116, 139);
+            lstWebServerUrls.Items.Clear();
         }
     }
 
@@ -492,8 +625,271 @@ public partial class MainForm : Form
             VisionConfidence = _visionConfidence,
             VisionFeedSeq = _visionFeedSeq,
             VisionFeedMaterial = _visionFeedMaterial,
-            VisionFeedNotchSide = _visionFeedNotchSide
+            VisionFeedNotchSide = _visionFeedNotchSide,
+            IsSimulator = _plcClient is Fx3uSimulatorClient,
+            SoftEmsActive = chkSoftEms.Checked,
+            MainMode = rdoCos1Work.Checked ? "work" : "homing"
         };
+    }
+
+    private Task<RemoteControlResultDto> HandleRemoteControlAsync(RemoteControlCommandDto cmd)
+    {
+        if (IsDisposed)
+        {
+            return Task.FromResult(RemoteControlResultDto.Fail("主視窗已關閉。"));
+        }
+
+        var tcs = new TaskCompletionSource<RemoteControlResultDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        BeginInvoke(new Action(async () =>
+        {
+            try
+            {
+                RemoteControlResultDto result = await ExecuteRemoteControlOnUiAsync(cmd);
+                tcs.TrySetResult(result);
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetResult(RemoteControlResultDto.Fail(ex.Message));
+            }
+        }));
+
+        return tcs.Task;
+    }
+
+    private async Task<RemoteControlResultDto> ExecuteRemoteControlOnUiAsync(RemoteControlCommandDto cmd)
+    {
+        string action = (cmd.Action ?? string.Empty).Trim().ToLowerInvariant();
+
+        switch (action)
+        {
+            case "connect":
+            {
+                if (_plcClient is { IsConnected: true })
+                {
+                    return RemoteControlResultDto.Success($"已連線至 {_plcClient.ConnectionInfo}");
+                }
+
+                bool useSimulator = string.Equals(cmd.Mode, "simulator", StringComparison.OrdinalIgnoreCase);
+                rdoSimulatorMode.Checked = useSimulator;
+                rdoSerialMode.Checked = !useSimulator;
+
+                IFx3uPlcClient client;
+                string portName = string.Empty;
+
+                if (!useSimulator)
+                {
+                    RefreshAvailablePorts();
+                    if (!string.IsNullOrWhiteSpace(cmd.PortName))
+                    {
+                        portName = cmd.PortName.Trim();
+                        int idx = cboPorts.Items.IndexOf(portName);
+                        if (idx >= 0)
+                        {
+                            cboPorts.SelectedIndex = idx;
+                        }
+                    }
+                    else if (cboPorts.SelectedItem is string selected && !string.IsNullOrWhiteSpace(selected))
+                    {
+                        portName = selected;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(portName))
+                    {
+                        return RemoteControlResultDto.Fail("未偵測到可用的 COM Port，請選擇序列埠或改用模擬器模式。");
+                    }
+
+                    client = new Fx3uSerialClient();
+                }
+                else
+                {
+                    client = new Fx3uSimulatorClient(enablePhysicsSimulation: true)
+                    {
+                        SimulationSpeed = (double)nudSimSpeed.Value
+                    };
+                }
+
+                try
+                {
+                    client.RawLogEmitted += OnPlcRawLogEmitted;
+                    client.Connect(portName);
+                    _plcClient = client;
+                    UpdateConnectionUiState(true);
+                    await PollOnceAsync();
+                    if (chkAutoPoll.Checked)
+                    {
+                        pollTimer.Start();
+                    }
+                    AppendLog($"[Web 遠端] 已連線至 {_plcClient.ConnectionInfo}");
+                    return RemoteControlResultDto.Success($"已連線至 {_plcClient.ConnectionInfo}");
+                }
+                catch (Exception ex)
+                {
+                    AppendLog($"[Web 遠端錯誤] 連線失敗：{ex.Message}");
+                    DisconnectPlc();
+                    return RemoteControlResultDto.Fail($"連線失敗：{ex.Message}");
+                }
+            }
+
+            case "disconnect":
+            {
+                if (_plcClient is { IsConnected: true })
+                {
+                    DisconnectPlc();
+                    AppendLog("[Web 遠端] 已斷開 PLC 連線。");
+                }
+                return RemoteControlResultDto.Success("已斷開連線");
+            }
+
+            case "autostart":
+            {
+                if (_plcClient is not { IsConnected: true })
+                {
+                    return RemoteControlResultDto.Fail("請先連線 PLC 再啟動自動控制。");
+                }
+
+                if (!_autoControlEnabled)
+                {
+                    _mech03Controller.Reset();
+                    _softStartResetPendingPulse = false;
+                    _lastLoggedAutoState = null;
+                    _autoControlEnabled = true;
+                    rdoSoftwarePanel.Checked = true;
+                    btnToggleAuto.Text = "停止自動控制";
+                    btnToggleAuto.BackColor = Color.FromArgb(220, 38, 38);
+                    UpdateManualYButtonsEnabled();
+                    if (!chkAutoPoll.Checked)
+                    {
+                        chkAutoPoll.Checked = true;
+                    }
+                    pollTimer.Start();
+                    AppendLog("[Web 遠端] 已啟動自動控制 (Step 2)。");
+                    await PollOnceAsync();
+                }
+                return RemoteControlResultDto.Success("已啟動自動控制");
+            }
+
+            case "autostop":
+            {
+                if (_autoControlEnabled)
+                {
+                    StopAutoControl(logReason: true);
+                    AppendLog("[Web 遠端] 已停止自動控制。");
+                }
+                return RemoteControlResultDto.Success("已停止自動控制");
+            }
+
+            case "panelmode":
+            {
+                rdoSoftwarePanel.Checked = true;
+                if (string.Equals(cmd.MainMode, "work", StringComparison.OrdinalIgnoreCase))
+                {
+                    rdoCos1Work.Checked = true;
+                }
+                else if (string.Equals(cmd.MainMode, "homing", StringComparison.OrdinalIgnoreCase))
+                {
+                    rdoCos1Homing.Checked = true;
+                }
+
+                if (string.Equals(cmd.SubMode, "continuous", StringComparison.OrdinalIgnoreCase))
+                {
+                    rdoCos2Continuous.Checked = true;
+                }
+                else if (string.Equals(cmd.SubMode, "tuning", StringComparison.OrdinalIgnoreCase))
+                {
+                    rdoCos2Tuning.Checked = true;
+                }
+                else if (string.Equals(cmd.SubMode, "single", StringComparison.OrdinalIgnoreCase))
+                {
+                    rdoCos2Single.Checked = true;
+                }
+
+                BroadcastDigitalTwinState();
+                return RemoteControlResultDto.Success("已更新模式設定");
+            }
+
+            case "startpulse":
+            {
+                if (_plcClient is not { IsConnected: true })
+                {
+                    return RemoteControlResultDto.Fail("尚未連線至 PLC。");
+                }
+
+                if (!_autoControlEnabled)
+                {
+                    return RemoteControlResultDto.Fail("請先點選「啟動自動控制」後再按 ST/RST。");
+                }
+
+                rdoSoftwarePanel.Checked = true;
+                _softStartResetPendingPulse = true;
+                AppendLog("[Web 遠端] 觸發 ST/RST 啟動／復歸脈衝。");
+                await PollOnceAsync();
+                return RemoteControlResultDto.Success("已觸發啟動／復歸 (ST/RST)");
+            }
+
+            case "ems":
+            {
+                rdoSoftwarePanel.Checked = true;
+                bool targetEms = cmd.Value ?? !chkSoftEms.Checked;
+                chkSoftEms.Checked = targetEms;
+                AppendLog(targetEms ? "[Web 遠端] 已觸發緊急停止 (EMS)！" : "[Web 遠端] 已解除緊急停止 (EMS)。");
+                BroadcastDigitalTwinState();
+                return RemoteControlResultDto.Success(targetEms ? "已觸發緊急停止" : "已解除緊急停止");
+            }
+
+            case "forcey":
+            {
+                if (_plcClient is not { IsConnected: true })
+                {
+                    return RemoteControlResultDto.Fail("尚未連線至 PLC。");
+                }
+
+                if (_autoControlEnabled)
+                {
+                    return RemoteControlResultDto.Fail("自動控制啟用中，請先停止自動控制再手動強制 Y 輸出。");
+                }
+
+                if (cmd.PointIndex is not int idx || idx is < 0 or >= Fx3uProtocol.PointCount)
+                {
+                    return RemoteControlResultDto.Fail("無效的 Y 點位索引 (須為 0~15)。");
+                }
+
+                bool targetOn = cmd.Value ?? !_currentYStates[idx];
+                string yName = Fx3uProtocol.GetPointName('Y', idx);
+                bool ack = await _plcClient.ForceYAsync(idx, targetOn);
+                if (!ack)
+                {
+                    return RemoteControlResultDto.Fail($"強制 {yName} 未收到 PLC ACK 回應。");
+                }
+
+                bool[] latestY = await _plcClient.ReadY0ToY17Async();
+                Array.Copy(latestY, _currentYStates, Fx3uProtocol.PointCount);
+                ApplyYStatesToUi(_currentYStates);
+                BroadcastDigitalTwinState();
+                AppendLog($"[Web 遠端] 已強制 {yName} {(targetOn ? "ON" : "OFF")}。");
+                return RemoteControlResultDto.Success($"{yName} 已切換為 {(targetOn ? "ON" : "OFF")}");
+            }
+
+            case "togglesimx":
+            {
+                if (_plcClient is not Fx3uSimulatorClient simulator || !simulator.IsConnected)
+                {
+                    return RemoteControlResultDto.Fail("僅「模擬器模式」支援從畫面切換 X 輸入。");
+                }
+
+                if (cmd.PointIndex is not int idx || idx is < 0 or >= Fx3uProtocol.PointCount)
+                {
+                    return RemoteControlResultDto.Fail("無效的 X 點位索引 (須為 0~15)。");
+                }
+
+                simulator.ToggleSimulatedX(idx);
+                await PollOnceAsync();
+                string xName = Fx3uProtocol.GetPointName('X', idx);
+                return RemoteControlResultDto.Success($"已切換模擬輸入 {xName}");
+            }
+
+            default:
+                return RemoteControlResultDto.Fail($"不支援的控制指令：{cmd.Action}");
+        }
     }
 
     private void OnVisionCommandReceived(VisionCommandDto cmd)
@@ -631,6 +1027,8 @@ public partial class MainForm : Form
 
         _digitalTwinServer.LogEmitted -= AppendLog;
         _digitalTwinServer.VisionCommandReceived -= OnVisionCommandReceived;
+        _digitalTwinServer.AvailablePortsProvider = null;
+        _digitalTwinServer.RemoteControlHandler = null;
         try
         {
             _digitalTwinServer.Stop();
