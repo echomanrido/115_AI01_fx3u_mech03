@@ -1,0 +1,1041 @@
+ENVT0100,LM:2026/12/18 16:10:59:366,DS:0000014088,CS:31304,MA:A0-AD-9F-AF-0A-B9,EI:           
+sVersion="7.4.0"
+nNumberOfObjects=29
+Object1 {
+	nObjectID=1
+	nObjectType=0
+	sObjectTypeName="Robot"
+	nParentID=0
+	sName="robot1"
+	nRobotNumber=1
+	Position {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	Collision {
+		bCheck=True
+		bCheckSelf=True
+		bDuctArea=True
+		sColor="ffa80000"
+	}
+	bTransparent=False
+	nTransparency=50
+	nMnpType=5
+	BoundingBox {
+		bVisible1=False
+		rExpandExtent1=9.9999997473788E-05
+		bCheckCollision1=False
+		bVisible2=False
+		rExpandExtent2=9.9999997473788E-05
+		bCheckCollision2=False
+		bVisible3=False
+		rExpandExtent3=9.9999997473788E-05
+		bCheckCollision3=False
+		bVisible4=False
+		rExpandExtent4=9.9999997473788E-05
+		bCheckCollision4=False
+		bVisible5=False
+		rExpandExtent5=9.9999997473788E-05
+		bCheckCollision5=False
+		bVisible6=False
+		rExpandExtent6=9.9999997473788E-05
+		bCheckCollision6=False
+		bVisible7=False
+		rExpandExtent7=9.9999997473788E-05
+		bCheckCollision7=False
+	}
+	BoundingBox1 {
+		sColor="ffffd800"
+		sCollisionColor="ffa80000"
+	}
+	BoundingBox2 {
+		sColor="ffffd800"
+		sCollisionColor="ffa80000"
+	}
+	BoundingBox3 {
+		sColor="ffffd800"
+		sCollisionColor="ffa80000"
+	}
+	BoundingBox4 {
+		sColor="ffffd800"
+		sCollisionColor="ffa80000"
+	}
+	BoundingBox5 {
+		sColor="ffffd800"
+		sCollisionColor="ffa80000"
+	}
+	BoundingBox6 {
+		sColor="ffffd800"
+		sCollisionColor="ffa80000"
+	}
+	BoundingBox7 {
+		sColor="ffffd800"
+		sCollisionColor="ffa80000"
+	}
+	nRenderLocal=1
+	nRenderTool=0
+	nRenderECP=0
+	nRenderBox=0
+	nRenderPlane=0
+	nRenderPlaneOrigin=0
+	nRenderPallet=0
+}
+Object9 {
+	nObjectID=9
+	nObjectType=4
+	sObjectTypeName="Plane"
+	sName="SPlane_1"
+	nPlaneType=0
+	Position {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	HalfSize {
+		rX=2000
+		rY=2000
+		rZ=2000
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="7f000066"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=True
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object10 {
+	nObjectID=10
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_AluWorkbench"
+	Position {
+		rX=-45
+		rY=370
+		rZ=10
+	}
+	HalfSize {
+		rX=280
+		rY=210
+		rZ=10
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffc8d2dc"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object11 {
+	nObjectID=11
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_BlackBakelite"
+	Position {
+		rX=30
+		rY=388
+		rZ=66
+	}
+	HalfSize {
+		rX=118
+		rY=138
+		rZ=6
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff1e242d"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object12 {
+	nObjectID=12
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_TerminalBlock"
+	Position {
+		rX=118
+		rY=458
+		rZ=83
+	}
+	HalfSize {
+		rX=19
+		rY=55
+		rZ=11
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff181c22"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object13 {
+	nObjectID=13
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_MagWallLeft"
+	Position {
+		rX=62.5
+		rY=303
+		rZ=126
+	}
+	HalfSize {
+		rX=7
+		rY=46
+		rZ=54
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object14 {
+	nObjectID=14
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_MagWallRight"
+	Position {
+		rX=-62.5
+		rY=303
+		rZ=126
+	}
+	HalfSize {
+		rX=7
+		rY=46
+		rZ=54
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object15 {
+	nObjectID=15
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_MagWallBack"
+	Position {
+		rX=0
+		rY=265
+		rZ=144
+	}
+	HalfSize {
+		rX=69
+		rY=7
+		rZ=36
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object16 {
+	nObjectID=16
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_GuideLeft"
+	Position {
+		rX=64.5
+		rY=430
+		rZ=85
+	}
+	HalfSize {
+		rX=9
+		rY=92
+		rZ=13
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object17 {
+	nObjectID=17
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_GuideRight"
+	Position {
+		rX=-64.5
+		rY=430
+		rZ=85
+	}
+	HalfSize {
+		rX=9
+		rY=92
+		rZ=13
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object18 {
+	nObjectID=18
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_ChuteStainless"
+	Position {
+		rX=0
+		rY=635
+		rZ=46
+	}
+	HalfSize {
+		rX=38
+		rY=140
+		rZ=6
+	}
+	Rotation {
+		rX=-9
+		rY=0
+		rZ=0
+	}
+	sColor="ffe2e8f0"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object19 {
+	nObjectID=19
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_GuideRodFront"
+	Position {
+		rX=-210
+		rY=525
+		rZ=212
+	}
+	rRadius=11
+	rHeight=320
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffe2e8f0"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object20 {
+	nObjectID=20
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_GuideRodBack"
+	Position {
+		rX=-210
+		rY=435
+		rZ=212
+	}
+	rRadius=11
+	rHeight=320
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffe2e8f0"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object21 {
+	nObjectID=21
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_LiftTopPlate"
+	Position {
+		rX=-210
+		rY=480
+		rZ=376
+	}
+	HalfSize {
+		rX=42
+		rY=63
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object22 {
+	nObjectID=22
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_EccentricCamBlue"
+	Position {
+		rX=-162
+		rY=498
+		rZ=222
+	}
+	rRadius=44
+	rHeight=22
+	Rotation {
+		rX=90
+		rY=0
+		rZ=0
+	}
+	sColor="ff1d4ed8"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object23 {
+	nObjectID=23
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_LiftBridgeRed"
+	Position {
+		rX=-118
+		rY=480
+		rZ=282
+	}
+	HalfSize {
+		rX=147
+		rY=37
+		rZ=9
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffdc2626"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object24 {
+	nObjectID=24
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_RotaryCylSilver"
+	Position {
+		rX=0
+		rY=480
+		rZ=316
+	}
+	HalfSize {
+		rX=33
+		rY=74
+		rZ=24
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object25 {
+	nObjectID=25
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="MC3_RotaryStepArmRed"
+	Position {
+		rX=0
+		rY=480
+		rZ=238
+	}
+	HalfSize {
+		rX=12
+		rY=39
+		rZ=10
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffe11d48"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object26 {
+	nObjectID=26
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_SuctionCup1"
+	Position {
+		rX=0
+		rY=504
+		rZ=216
+	}
+	rRadius=12
+	rHeight=16
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff18181b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object27 {
+	nObjectID=27
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_SuctionCup2"
+	Position {
+		rX=0
+		rY=456
+		rZ=210
+	}
+	rRadius=12
+	rHeight=16
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff18181b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object28 {
+	nObjectID=28
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_TowerPole"
+	Position {
+		rX=-290
+		rY=260
+		rZ=154
+	}
+	rRadius=7
+	rHeight=180
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd8e0ea"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object29 {
+	nObjectID=29
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_TowerGreen"
+	Position {
+		rX=-290
+		rY=260
+		rZ=264
+	}
+	rRadius=18
+	rHeight=24
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff22c55e"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object30 {
+	nObjectID=30
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_TowerYellow"
+	Position {
+		rX=-290
+		rY=260
+		rZ=290
+	}
+	rRadius=18
+	rHeight=24
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fff59e0b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object31 {
+	nObjectID=31
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="MC3_TowerRed"
+	Position {
+		rX=-290
+		rY=260
+		rZ=316
+	}
+	rRadius=18
+	rHeight=24
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffef4444"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object32 {
+	nObjectID=32
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="SupplyTray_Base"
+	Position {
+		rX=320
+		rY=120
+		rZ=15
+	}
+	HalfSize {
+		rX=65
+		rY=130
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object33 {
+	nObjectID=33
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP1_Yellow_Left"
+	Position {
+		rX=320
+		rY=210
+		rZ=45
+	}
+	HalfSize {
+		rX=52.5
+		rY=30
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fffacc15"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object34 {
+	nObjectID=34
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP2_Yellow_Right"
+	Position {
+		rX=320
+		rY=150
+		rZ=45
+	}
+	HalfSize {
+		rX=52.5
+		rY=30
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fffacc15"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object35 {
+	nObjectID=35
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP3_Silver_Left"
+	Position {
+		rX=320
+		rY=90
+		rZ=45
+	}
+	HalfSize {
+		rX=52.5
+		rY=30
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffcbd5e1"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object36 {
+	nObjectID=36
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP4_Silver_Right"
+	Position {
+		rX=320
+		rY=30
+		rZ=45
+	}
+	HalfSize {
+		rX=52.5
+		rY=30
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffcbd5e1"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Fx3uMonitor.Automation;
 using Fx3uMonitor.DigitalTwin;
+using Fx3uMonitor.Epson;
 using Fx3uMonitor.Plc;
 
 namespace Fx3uMonitor;
@@ -35,6 +36,10 @@ public partial class MainForm : Form
     private int _visionFeedSeq;
     private string? _visionFeedMaterial;
     private string? _visionFeedNotchSide;
+    private int _autoTriggerSeq;
+
+    // ===== Epson RC+ 7.0 (C4 入料) 連線客戶端 =====
+    private readonly EpsonRcClient _epsonClient = new();
 
     public MainForm()
     {
@@ -42,6 +47,182 @@ public partial class MainForm : Form
         RefreshAvailablePorts();
         UpdateConnectionUiState(false);
         UpdateSoftPanelEnabledState();
+        InitEpsonClientEvents();
+    }
+
+    private void InitEpsonClientEvents()
+    {
+        _epsonClient.LogEmitted += AppendLog;
+        _epsonClient.ConnectionStateChanged += (connected, info) =>
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(() => UpdateEpsonUiState(connected, info)));
+            }
+            else
+            {
+                UpdateEpsonUiState(connected, info);
+            }
+        };
+        _epsonClient.WorkpieceFed += HandleEpsonWorkpieceFed;
+    }
+
+    private void UpdateEpsonUiState(bool connected, string info)
+    {
+        txtEpsonHost.Enabled = !connected;
+        nudEpsonPort.Enabled = !connected;
+        btnEpsonConnect.Text = connected ? "斷開 Epson 連線" : "連線 Epson RC+ 7.0";
+        btnEpsonConnect.BackColor = connected
+            ? Color.FromArgb(220, 38, 38)
+            : Color.FromArgb(37, 99, 235);
+
+        lblEpsonStatus.Text = connected
+            ? $"狀態：已連線 — {info}"
+            : "狀態：尚未連線（請於 RC+ 7.0 執行 main）";
+        lblEpsonStatus.ForeColor = connected
+            ? Color.FromArgb(21, 128, 61)
+            : Color.FromArgb(100, 116, 139);
+
+        btnEpsonYellowLeft.Enabled = connected;
+        btnEpsonYellowRight.Enabled = connected;
+        btnEpsonSilverLeft.Enabled = connected;
+        btnEpsonSilverRight.Enabled = connected;
+        btnEpsonFeedAll.Enabled = connected;
+        btnEpsonHome.Enabled = connected;
+    }
+
+    private async void BtnEpsonConnect_Click(object? sender, EventArgs e)
+    {
+        if (_epsonClient.IsConnected)
+        {
+            _epsonClient.Disconnect();
+            return;
+        }
+
+        btnEpsonConnect.Enabled = false;
+        lblEpsonStatus.Text = "狀態：連線中…";
+        try
+        {
+            await _epsonClient.ConnectAsync(txtEpsonHost.Text, (int)nudEpsonPort.Value);
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[Epson 錯誤] 連線失敗：{ex.Message}");
+            MessageBox.Show(
+                $"無法連線至 Epson RC+ 7.0 ({txtEpsonHost.Text}:{(int)nudEpsonPort.Value})：\n{ex.Message}\n\n請確認已在 Epson RC+ 7.0 開啟 MechatronicsC3_C4 並執行 main。",
+                "Epson 連線失敗",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            UpdateEpsonUiState(false, "尚未連線");
+        }
+        finally
+        {
+            btnEpsonConnect.Enabled = true;
+        }
+    }
+
+    private async Task SendEpsonCommandAsync(string cmd)
+    {
+        if (!_epsonClient.IsConnected)
+        {
+            return;
+        }
+
+        try
+        {
+            await _epsonClient.SendCommandAsync(cmd);
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[Epson 錯誤] 發送指令 {cmd} 失敗：{ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 當 Epson RC+ 7.0 完成抓取並將工件放入機丙第三題入料倉時呼叫：
+    /// 1. 立即同步工件至 3D 數位孿生入料槽。
+    /// 2. 若勾選自動續動，自動觸發 C# PLC 自動控制與 Web3D 數位孿生繼續加工。
+    /// </summary>
+    private void HandleEpsonWorkpieceFed(string material, string notchSide, string token)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => HandleEpsonWorkpieceFed(material, notchSide, token)));
+            return;
+        }
+
+        _visionFeedSeq++;
+        _visionFeedMaterial = material;
+        _visionFeedNotchSide = notchSide;
+
+        string matText = material == "plastic" ? "黃色塑膠" : "銀色金屬";
+        string notchText = notchSide == "right" ? "凹槽朝右" : "凹槽朝左";
+        lblEpsonLastFed.Text = $"專案位置：C:\\EpsonRC70\\projects\\MechatronicsC3_C4\\MechatronicsC3_C4.sprj｜最近入料：#{_visionFeedSeq} {matText}（{notchText}）[{token}]";
+        AppendLog($"[Epson 入料 #{_visionFeedSeq}] C4 已將 {matText}（{notchText}）放入機丙三入料倉。");
+
+        if (chkEpsonAutoContinue.Checked)
+        {
+            _autoTriggerSeq++;
+            _ = TriggerDigitalTwinContinueAfterFeedAsync();
+        }
+
+        BroadcastDigitalTwinState();
+    }
+
+    private async Task TriggerDigitalTwinContinueAfterFeedAsync()
+    {
+        if (_plcClient is not { IsConnected: true })
+        {
+            AppendLog("[數位孿生續動] 已通知 3D 數位孿生入料並續動（目前尚未連線至實體/模擬 PLC）。");
+            return;
+        }
+
+        try
+        {
+            if (!_autoControlEnabled)
+            {
+                _mech03Controller.Reset();
+                _softStartResetPendingPulse = false;
+                _lastLoggedAutoState = null;
+                _autoControlEnabled = true;
+                rdoSoftwarePanel.Checked = true;
+                btnToggleAuto.Text = "停止自動控制";
+                btnToggleAuto.BackColor = Color.FromArgb(220, 38, 38);
+                UpdateManualYButtonsEnabled();
+                if (!chkAutoPoll.Checked)
+                {
+                    chkAutoPoll.Checked = true;
+                }
+                pollTimer.Start();
+                await PollOnceAsync();
+            }
+
+            rdoSoftwarePanel.Checked = true;
+            if (_mech03Controller.CurrentState == MachineState.Step01_Standby)
+            {
+                rdoCos1Work.Checked = true;
+                _softStartResetPendingPulse = true;
+                AppendLog("[數位孿生續動] 入料倉已有工件，自動切換工作模式並觸發 ST/RST 繼續加工！");
+                await PollOnceAsync();
+            }
+            else if (!Mech03Controller.IsAtMechanicalOrigin(_currentXStates))
+            {
+                rdoCos1Homing.Checked = true;
+                _softStartResetPendingPulse = true;
+                AppendLog("[數位孿生續動] 機台尚未回原點，自動觸發復歸 (COS1=OFF + ST/RST)。");
+                await PollOnceAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[數位孿生續動錯誤] {ex.Message}");
+        }
     }
 
     private void RefreshAvailablePorts()
@@ -628,7 +809,8 @@ public partial class MainForm : Form
             VisionFeedNotchSide = _visionFeedNotchSide,
             IsSimulator = _plcClient is Fx3uSimulatorClient,
             SoftEmsActive = chkSoftEms.Checked,
-            MainMode = rdoCos1Work.Checked ? "work" : "homing"
+            MainMode = rdoCos1Work.Checked ? "work" : "homing",
+            AutoTriggerSeq = _autoTriggerSeq
         };
     }
 

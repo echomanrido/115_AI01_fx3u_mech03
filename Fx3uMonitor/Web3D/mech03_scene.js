@@ -947,6 +947,16 @@ export class Mech03Scene {
     }
     this.magazineItems = [];
 
+    // 若傳入空陣列代表明確要求「清空入料槽」，連同停在倉匣/推料軌上的 activeWorkpiece 一併徹底清除
+    if (specs.length === 0 && this.activeWorkpiece) {
+      if (this.activeWorkpiece.mesh.parent) {
+        this.activeWorkpiece.mesh.parent.remove(this.activeWorkpiece.mesh);
+      } else {
+        this.scene.remove(this.activeWorkpiece.mesh);
+      }
+      this.activeWorkpiece = null;
+    }
+
     for (let i = 0; i < Math.min(specs.length, 4); i++) {
       const spec = specs[i];
       const mesh = this._createWorkpieceMesh(spec.notchSide, spec.material);
@@ -983,6 +993,8 @@ export class Mech03Scene {
     if (this.magazineItems.length === 0) return null;
 
     const item = this.magazineItems.shift();
+    // 確保推出時工件貼齊滑軌底面（避免剛入料尚未掉落完畢即被推出而懸空）
+    item.mesh.position.y = WP_CENTER_Y;
     this.activeWorkpiece = {
       ...item,
       state: 'pushing', // 'pushing' | 'fixture' | 'attached'
@@ -997,15 +1009,10 @@ export class Mech03Scene {
   }
 
   /**
-   * 虛實同動時若倉匣無料或需同步方向，強制設定目前作業中料件的凹槽方向
+   * 虛實同動時僅同步「已存在且尚未被吸取」之作業中料件的凹槽方向；
+   * 嚴格禁止自動生成新工件（僅允許手動／視覺／Epson 入料）。
    */
-  ensureActiveWorkpieceForLive(notchSide = 'left') {
-    if (!this.activeWorkpiece) {
-      if (this.magazineItems.length === 0) {
-        this.pushMagazineWorkpiece(notchSide, notchSide === 'left' ? 'metal' : 'plastic');
-      }
-      this.popBottomForPush();
-    }
+  syncActiveWorkpieceNotch(notchSide = 'left') {
     if (this.activeWorkpiece && this.activeWorkpiece.state !== 'attached') {
       this.activeWorkpiece.notchSide = notchSide;
       this.activeWorkpiece.mesh.rotation.y = notchSide === 'right' ? Math.PI : 0;
@@ -1149,8 +1156,9 @@ export class Mech03Scene {
       }
     }
 
-    // 4. 推料中的料件跟隨推料塊移動至定位治具
+    // 4. 推料中的料件跟隨推料塊移動至定位治具（並確保貼齊滑軌底面不懸空）
     if (this.activeWorkpiece && this.activeWorkpiece.state !== 'attached') {
+      this.activeWorkpiece.mesh.position.y = WP_CENTER_Y;
       const targetZ = MAG_Z + pushTravel;
       if (targetZ > this.activeWorkpiece.mesh.position.z) {
         this.activeWorkpiece.mesh.position.z = Math.min(FIXTURE_Z, targetZ);

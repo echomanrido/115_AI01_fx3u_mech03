@@ -1,7 +1,7 @@
 /**
  * 機電整合丙級第三題 3D 數位孿生 — 主控邏輯 (虛實同動 + 單純模擬)
  */
-import { Mech03Scene } from './mech03_scene.js';
+import { Mech03Scene } from './mech03_scene.js?v=20261219b';
 
 // ===== I/O 索引常數（與 C# Mech03IoMap.cs 完全一致）=====
 const IO = {
@@ -102,10 +102,11 @@ class StandaloneSimulator {
     this.x = new Array(16).fill(false);
     this.y = new Array(16).fill(false);
 
-    // 預設填滿 4 顆交替方向與銀/黃交替材質料件
+    // 預設空入料倉（不自動生料，僅由手動／視覺／Epson 入料）
     this.materialMode = 'mixed'; // 'metal' | 'plastic' | 'mixed'
     this.visionOverride = null;  // null | 'Yellow' | 'Silver' | 'NULL'
-    this.fillRandomMagazine(true);
+    this.magQueue = [];
+    this.scene.setMagazineWorkpieces([]);
     this._syncIoFromPhysics(0);
   }
 
@@ -174,8 +175,8 @@ class StandaloneSimulator {
       return;
     }
     if (this.magQueue.length === 0) {
-      // 若倉匣為空，自動補滿方便演示
-      this.fillRandomMagazine(true);
+      this.statusMessage = '入料槽目前無工件，請先手動／視覺／Epson 入料後再啟動！';
+      return;
     }
 
     this.manualJogActive = false;
@@ -184,12 +185,7 @@ class StandaloneSimulator {
       this.targetCycles = 1;
     } else if (mode === 'continuous') {
       this.workSubMode = '連續循環 (4件)';
-      this.targetCycles = 4;
-      if (this.magQueue.length < 4) {
-        while (this.magQueue.length < 4) {
-          this.addWorkpiece(this.magQueue.length % 2 === 0 ? 'left' : 'right');
-        }
-      }
+      this.targetCycles = Math.min(4, this.magQueue.length);
     } else {
       this.workSubMode = '指定功能 (調機 #)';
       this.targetCycles = 1;
@@ -283,7 +279,11 @@ class StandaloneSimulator {
   // ===== 內部步序轉移 =====
   _enterStep02Push() {
     if (this.magQueue.length === 0) {
-      this.fillRandomMagazine(true);
+      this.stepCode = '1';
+      this.stateName = '步序 1 [N] 系統初始／待機燈亮／運轉燈滅';
+      this.statusMessage = '入料槽已空，停止自動補料；請手動／視覺／Epson 入料後再啟動。';
+      this.targetPusher = 0;
+      return;
     }
     const next = this.magQueue.shift();
     this.activePartNotch = next.notchSide;
@@ -806,34 +806,7 @@ class LiveSyncClient {
     else if (x[IO.X3_B1] || y[IO.Y3_ROT_P90]) this.liveRotary = 90;
     else if (x[IO.X4_B2] || y[IO.Y4_ROT_M90]) this.liveRotary = -90;
 
-    // 4. 虛實同動料件生命週期追蹤
-    const y0 = !!y[IO.Y0_PUSHER];
-    const ps1 = !!x[IO.X5_PS1];
-    const y6 = !!y[IO.Y6_VAC_OFF];
-
-    if ((y0 && !this.prevY0) || (step === '2' && this.prevStep !== '2')) {
-      const notch = dto.pickDirectionPlus90 === true ? 'right' : 'left';
-      this.scene.ensureActiveWorkpieceForLive(notch);
-    }
-
-    // 若 PLC 已判別出方向 (k=2 左 / k=1 右 或 pickDirectionPlus90)，同步更新料件凹槽面
-    if (dto.pickDirectionPlus90 === true || (step === '3' && dto.directionPulseK === 1)) {
-      this.scene.ensureActiveWorkpieceForLive('right');
-    } else if (dto.pickDirectionPlus90 === false || (step === '3' && dto.directionPulseK >= 2)) {
-      this.scene.ensureActiveWorkpieceForLive('left');
-    }
-
-    if (ps1 && !this.prevPs1) {
-      this.scene.attachActiveWorkpieceToCup();
-    } else if ((!ps1 && this.prevPs1) || (y6 && this.scene.activeWorkpiece?.state === 'attached')) {
-      this.scene.releaseWorkpieceToChute();
-    }
-
-    this.prevY0 = y0;
-    this.prevPs1 = ps1;
-    this.prevStep = step;
-
-    // 5. 跨視窗視覺入料同步（例如從 vision.html 或 MainForm 觸發入料）
+    // 4. 先同步跨視窗／Epson 入料事件（確保入料與自動續動同時到達時，先入料再推料，不留殘料）
     const feedSeq = Number(dto.visionFeedSeq ?? 0);
     if (this.lastVisionFeedSeq === null) {
       this.lastVisionFeedSeq = feedSeq;
@@ -850,6 +823,33 @@ class LiveSyncClient {
         }
       }
     }
+
+    // 5. 虛實同動料件生命週期追蹤（嚴格不自動生料，僅推出倉匣內已有之工件）
+    const y0 = !!y[IO.Y0_PUSHER];
+    const ps1 = !!x[IO.X5_PS1];
+    const y6 = !!y[IO.Y6_VAC_OFF];
+
+    if ((y0 && !this.prevY0) || (step === '2' && this.prevStep !== '2')) {
+      this.scene.popBottomForPush();
+    }
+
+    // 僅在吸取前步序 (2~5#) 且已存在 activeWorkpiece 時同步方向，絕不自動產生新工件
+    const isPrePickStep = ['2', '3', '4', "4'", '5', '5#'].includes(step);
+    if (isPrePickStep && (dto.pickDirectionPlus90 === true || (step === '3' && dto.directionPulseK === 1))) {
+      this.scene.syncActiveWorkpieceNotch('right');
+    } else if (isPrePickStep && (dto.pickDirectionPlus90 === false || (step === '3' && dto.directionPulseK >= 2))) {
+      this.scene.syncActiveWorkpieceNotch('left');
+    }
+
+    if (ps1 && !this.prevPs1) {
+      this.scene.attachActiveWorkpieceToCup();
+    } else if ((!ps1 && this.prevPs1) || (y6 && this.scene.activeWorkpiece?.state === 'attached')) {
+      this.scene.releaseWorkpieceToChute();
+    }
+
+    this.prevY0 = y0;
+    this.prevPs1 = ps1;
+    this.prevStep = step;
 
     if (this.onStateUpdate) {
       this.onStateUpdate(dto);
@@ -1761,9 +1761,10 @@ function bootstrap() {
   document.getElementById('btn-vision-test-silver').addEventListener('click', () => visionCtrl.triggerManual('Silver'));
   document.getElementById('btn-vision-test-null').addEventListener('click', () => visionCtrl.triggerManual('NULL'));
 
-  // 即使在「單純模擬 (Sim)」模式，若由 http://localhost:5088 開啟，仍持續監聽外部視覺頁 (vision.html) 與 WinForms 的入料事件
+  // 即使在「單純模擬 (Sim)」模式，若由 http://localhost:5088 開啟，仍持續監聽外部視覺頁 (vision.html) 與 Epson RC+ 7.0 的入料與續動事件
   if (window.location.protocol.startsWith('http')) {
     let simLastVisionEnabled = false;
+    let simLastAutoTriggerSeq = null;
     setInterval(async () => {
       if (appMode !== 'sim') return;
       try {
@@ -1782,11 +1783,32 @@ function bootstrap() {
             const notch = dto.visionFeedNotchSide === 'right' ? 'right' : 'left';
             const ok = sim.addWorkpiece(notch, mat);
             if (!ok) {
-              sim.statusMessage = '[視覺入料] 入料槽已滿 (4/4)，請先點擊「清空入料槽」再投入新工件。';
+              sim.statusMessage = '[入料通知] 入料槽已滿 (4/4)，請先點擊「清空入料槽」再投入新工件。';
             }
           }
           renderMagQueueUi();
           elVisionMagStatus.textContent = `${scene.magazineItems.length} / 4`;
+        }
+
+        // Epson RC+ 7.0 入料完成後自動續動 3D 數位孿生加工
+        const trigSeq = Number(dto.autoTriggerSeq ?? 0);
+        if (simLastAutoTriggerSeq === null) {
+          simLastAutoTriggerSeq = trigSeq;
+        } else if (trigSeq > simLastAutoTriggerSeq) {
+          simLastAutoTriggerSeq = trigSeq;
+          if (!sim.emsLatched && sim.magQueue.length > 0) {
+            if (sim.stepCode === 'INIT') {
+              sim.stepCode = '1';
+              sim.stateName = '步序 1 待機中（Epson 入料自動就緒）';
+              sim.targetPusher = 0;
+              sim.targetLift = 0;
+              sim.targetRotary = 0;
+            }
+            if (sim.stepCode === '1') {
+              sim.startCycle('single');
+              renderMagQueueUi();
+            }
+          }
         }
 
         if (dto.visionEnabled) {

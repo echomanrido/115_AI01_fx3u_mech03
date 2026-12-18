@@ -350,7 +350,8 @@ public sealed class DigitalTwinServer : IDisposable
             VisionFeedNotchSide = state.VisionFeedNotchSide,
             IsSimulator = state.IsSimulator,
             SoftEmsActive = state.SoftEmsActive,
-            MainMode = string.IsNullOrWhiteSpace(state.MainMode) ? "homing" : state.MainMode
+            MainMode = string.IsNullOrWhiteSpace(state.MainMode) ? "homing" : state.MainMode,
+            AutoTriggerSeq = state.AutoTriggerSeq
         };
 
         byte[] utf8Payload = JsonSerializer.SerializeToUtf8Bytes(normalized, DigitalTwinStateDto.SerializerOptions);

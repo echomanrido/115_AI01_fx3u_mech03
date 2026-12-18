@@ -37,6 +37,21 @@ partial class MainForm
     private TabPage tabAuto = null!;
     private TabPage tabVision = null!;
     private TabPage tabWebServer = null!;
+    private TabPage tabEpson = null!;
+
+    // ===== 頁籤 5：Epson RC+ 7.0 (C4 入料與數位孿生續動) =====
+    private TextBox txtEpsonHost = null!;
+    private NumericUpDown nudEpsonPort = null!;
+    private Button btnEpsonConnect = null!;
+    private Label lblEpsonStatus = null!;
+    private CheckBox chkEpsonAutoContinue = null!;
+    private Label lblEpsonLastFed = null!;
+    private Button btnEpsonYellowLeft = null!;
+    private Button btnEpsonYellowRight = null!;
+    private Button btnEpsonSilverLeft = null!;
+    private Button btnEpsonSilverRight = null!;
+    private Button btnEpsonFeedAll = null!;
+    private Button btnEpsonHome = null!;
 
     // ===== 頁籤 4：Web Server (HTTPS 網路連線) =====
     private NumericUpDown nudWebHttpPort = null!;
@@ -126,6 +141,7 @@ partial class MainForm
         {
             components?.Dispose();
             _digitalTwinServer?.Dispose();
+            _epsonClient.Dispose();
             _plcClient?.Dispose();
         }
         base.Dispose(disposing);
@@ -494,15 +510,23 @@ partial class MainForm
             Padding = new Padding(10)
         };
 
+        tabEpson = new TabPage("Epson RC+ 7.0 (C4 入料)")
+        {
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(10)
+        };
+
         BuildManualTab();
         BuildAutoTab();
         BuildVisionTab();
         BuildWebServerTab();
+        BuildEpsonTab();
 
         tabMain.TabPages.Add(tabManual);
         tabMain.TabPages.Add(tabAuto);
         tabMain.TabPages.Add(tabVision);
         tabMain.TabPages.Add(tabWebServer);
+        tabMain.TabPages.Add(tabEpson);
         pnlCenterHost.Controls.Add(tabMain);
 
         pollTimer.Interval = 50;
@@ -1587,5 +1611,193 @@ partial class MainForm
         root.Controls.Add(grpConfig, 0, 0);
         root.Controls.Add(grpUrls, 0, 1);
         tabWebServer.Controls.Add(root);
+    }
+
+    private void BuildEpsonTab()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Color.FromArgb(241, 245, 249)
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 145F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        // 上方：Epson RC+ 7.0 TCP/IP 連線列
+        var grpConn = new GroupBox
+        {
+            Text = "Epson RC+ 7.0 (MechatronicsC3_C4) TCP/IP 連線設定",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        var connFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 40,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+
+        var lblHost = new Label { Text = "IP 位址：", AutoSize = true, Margin = new Padding(0, 6, 4, 0), Font = new Font("Microsoft JhengHei UI", 9F) };
+        txtEpsonHost = new TextBox { Text = "127.0.0.1", Width = 118, Margin = new Padding(0, 3, 12, 0), Font = new Font("Consolas", 9.5F) };
+
+        var lblPort = new Label { Text = "Port：", AutoSize = true, Margin = new Padding(0, 6, 4, 0), Font = new Font("Microsoft JhengHei UI", 9F) };
+        nudEpsonPort = new NumericUpDown { Minimum = 1, Maximum = 65535, Value = 2001, Width = 74, Margin = new Padding(0, 3, 14, 0), Font = new Font("Microsoft JhengHei UI", 9F) };
+
+        btnEpsonConnect = new Button
+        {
+            Text = "連線 Epson RC+ 7.0",
+            Size = new Size(165, 30),
+            Margin = new Padding(0, 0, 14, 0),
+            BackColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnEpsonConnect.FlatAppearance.BorderSize = 0;
+        btnEpsonConnect.Click += BtnEpsonConnect_Click;
+
+        lblEpsonStatus = new Label
+        {
+            Text = "狀態：尚未連線（請於 RC+ 7.0 執行 main）",
+            AutoSize = true,
+            Margin = new Padding(0, 6, 0, 0),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        connFlow.Controls.AddRange([lblHost, txtEpsonHost, lblPort, nudEpsonPort, btnEpsonConnect, lblEpsonStatus]);
+
+        chkEpsonAutoContinue = new CheckBox
+        {
+            Text = "當 Epson C4 將工件放入入料倉後，自動同步至 3D 入料槽並觸發 C# / 數位孿生繼續動作",
+            Dock = DockStyle.Top,
+            Height = 28,
+            Checked = true,
+            ForeColor = Color.FromArgb(21, 128, 61),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        lblEpsonLastFed = new Label
+        {
+            Text = "專案位置：C:\\EpsonRC70\\projects\\MechatronicsC3_C4\\MechatronicsC3_C4.sprj｜最近入料：尚未入料",
+            Dock = DockStyle.Fill,
+            ForeColor = Color.FromArgb(71, 85, 105),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Regular)
+        };
+
+        grpConn.Controls.Add(lblEpsonLastFed);
+        grpConn.Controls.Add(chkEpsonAutoContinue);
+        grpConn.Controls.Add(connFlow);
+
+        // 下方：C4 機械手臂抓取入料指令與數位孿生續動測試
+        var grpCmd = new GroupBox
+        {
+            Text = "C4 手臂抓取工件放入機丙第三題入料倉（黃色塑膠／銀色金屬 · 朝左／朝右）",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(12),
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+        };
+
+        var cmdFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 120,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            Padding = new Padding(0, 8, 0, 0)
+        };
+
+        Button MakeEpsonBtn(string text, Color bg, string cmd)
+        {
+            var b = new Button
+            {
+                Text = text,
+                Size = new Size(225, 42),
+                Margin = new Padding(0, 0, 10, 10),
+                BackColor = bg,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                Enabled = false
+            };
+            b.FlatAppearance.BorderSize = 0;
+            b.Click += async (_, _) => await SendEpsonCommandAsync(cmd);
+            return b;
+        }
+
+        btnEpsonYellowLeft = MakeEpsonBtn("🟡 抓取 黃色塑膠 (凹槽朝左)", Color.FromArgb(202, 138, 4), "YELLOW_LEFT");
+        btnEpsonYellowRight = MakeEpsonBtn("🟡 抓取 黃色塑膠 (凹槽朝右)", Color.FromArgb(180, 83, 9), "YELLOW_RIGHT");
+        btnEpsonSilverLeft = MakeEpsonBtn("⚪ 抓取 銀色金屬 (凹槽朝左)", Color.FromArgb(71, 85, 105), "SILVER_LEFT");
+        btnEpsonSilverRight = MakeEpsonBtn("⚪ 抓取 銀色金屬 (凹槽朝右)", Color.FromArgb(51, 65, 85), "SILVER_RIGHT");
+        btnEpsonFeedAll = MakeEpsonBtn("📦 連續抓取 4 件投入 (ALL)", Color.FromArgb(14, 116, 144), "ALL");
+        btnEpsonHome = MakeEpsonBtn("🏠 C4 手臂回待機點 (HOME)", Color.FromArgb(30, 41, 59), "HOME");
+
+        cmdFlow.Controls.AddRange([
+            btnEpsonYellowLeft, btnEpsonYellowRight,
+            btnEpsonSilverLeft, btnEpsonSilverRight,
+            btnEpsonFeedAll, btnEpsonHome
+        ]);
+
+        var simRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            Padding = new Padding(0, 10, 0, 0)
+        };
+
+        var lblSimTitle = new Label
+        {
+            Text = "離線模擬驗證（未開 RC+ 7.0 時直接測試「入料倉有工件 → 數位孿生續動」）：",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 10, 0),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular)
+        };
+
+        var btnSimYellow = new Button
+        {
+            Text = "模擬投入：黃色塑膠(朝左) + 續動",
+            Size = new Size(220, 32),
+            Margin = new Padding(0, 0, 8, 0),
+            BackColor = Color.FromArgb(217, 119, 6),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnSimYellow.FlatAppearance.BorderSize = 0;
+        btnSimYellow.Click += (_, _) => HandleEpsonWorkpieceFed("plastic", "left", "SIM_YELLOW_LEFT");
+
+        var btnSimSilver = new Button
+        {
+            Text = "模擬投入：銀色金屬(朝右) + 續動",
+            Size = new Size(220, 32),
+            BackColor = Color.FromArgb(71, 85, 105),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnSimSilver.FlatAppearance.BorderSize = 0;
+        btnSimSilver.Click += (_, _) => HandleEpsonWorkpieceFed("metal", "right", "SIM_SILVER_RIGHT");
+
+        simRow.Controls.AddRange([lblSimTitle, btnSimYellow, btnSimSilver]);
+
+        grpCmd.Controls.Add(simRow);
+        grpCmd.Controls.Add(cmdFlow);
+
+        root.Controls.Add(grpConn, 0, 0);
+        root.Controls.Add(grpCmd, 0, 1);
+        tabEpson.Controls.Add(root);
     }
 }

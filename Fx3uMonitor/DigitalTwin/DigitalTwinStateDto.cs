@@ -90,6 +90,9 @@ public sealed class DigitalTwinStateDto
     [JsonPropertyName("mainMode")]
     public string MainMode { get; set; } = "homing";
 
+    [JsonPropertyName("autoTriggerSeq")]
+    public int AutoTriggerSeq { get; set; }
+
     /// <summary>
     /// 建立預設初始狀態（確保 X/Y 陣列長度固定為 16）。
     /// </summary>
@@ -118,7 +121,8 @@ public sealed class DigitalTwinStateDto
         VisionFeedNotchSide = null,
         IsSimulator = false,
         SoftEmsActive = false,
-        MainMode = "homing"
+        MainMode = "homing",
+        AutoTriggerSeq = 0
     };
 
     /// <summary>

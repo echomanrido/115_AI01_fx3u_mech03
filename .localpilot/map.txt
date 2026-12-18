@@ -1,9 +1,9 @@
 ## WORKSPACE EXECUTIVE SUMMARY (YAML)
-# Generated: 2026-12-18T23:18:22.1820239+08:00
+# Generated: 2026-12-18T23:56:13.8236625+08:00
 # Root: D:\Test_Wugo\000.VibeCoding機丙\115_AI01_fx3u_mech03
 Architecture:
   Type: Backend (C#/.NET)
-  Scale: 36 relevant source files
+  Scale: 40 relevant source files
   Components: 0
   Controllers: 1
   Models: 0
@@ -19,7 +19,7 @@ Architecture:
   Preview: "# 115_AI01_fx3u_mech03 — 三菱 PLC FX3U 機台監控、機丙第三題自動控制與 Three.js 3D 數位孿生 本專案使用 **C# (.NET 10 / Windows Forms / Visual Studio 2026)** 與 **Three.js**，透過 AI..."
 - File: Fx3uMonitor\MainForm.cs
   Symbols: [MainForm]
-  Preview: "using System.Diagnostics; using Fx3uMonitor.Automation; using Fx3uMonitor.DigitalTwin; using Fx3uMonitor.Plc; namespace Fx3uMonitor; public partial cl..."
+  Preview: "using System.Diagnostics; using Fx3uMonitor.Automation; using Fx3uMonitor.DigitalTwin; using Fx3uMonitor.Epson; using Fx3uMonitor.Plc; namespace Fx3uM..."
 - File: Fx3uMonitor\MainForm.Designer.cs
   Symbols: [MainForm]
   Preview: "#nullable enable using Fx3uMonitor.Automation; using Fx3uMonitor.Controls; namespace Fx3uMonitor; partial class MainForm {   private System.ComponentM..."
@@ -35,6 +35,8 @@ Architecture:
 - File: Fx3uMonitor.Tests\DigitalTwinServerTests.cs
   Symbols: [DigitalTwinServerTests]
   Preview: "using System.Net; using System.Net.Sockets; using System.Net.WebSockets; using System.Text; using System.Text.Json; using Fx3uMonitor.Automation; usin..."
+- File: Fx3uMonitor.Tests\EpsonRcClientTests.cs
+  Preview: "using System.Net; using System.Net.Sockets; using System.Text; using Fx3uMonitor.Epson; namespace Fx3uMonitor.Tests; public class EpsonRcClientTests {..."
 - File: Fx3uMonitor.Tests\Fx3uProtocolTests.cs
   Symbols: [ReadCommands_ShouldMatchSpecificationExactly, Fx3uProtocolTests]
   Preview: "using Fx3uMonitor.Plc; namespace Fx3uMonitor.Tests; public class Fx3uProtocolTests {   [Fact]   public void ReadCommands_ShouldMatchSpecificationExact..."
@@ -57,8 +59,12 @@ Architecture:
   Preview: " 旋轉缸轉至 0° 排料位置，並啟動輔助定位機構。 方式是Y3和Y4同時啟動。Y2並無功能。   /****************************************************************************************************..."
 - File: 需求\Step3.機丙_第三題_3D_three.js.txt
   Preview: "將現有的 C# WinForms 三菱 FX3U 監控與機電整合丙級專案，擴充支援「3D 數位孿生（虛實同動）」。 使用three.js建構機電整合丙級的3D，可以與實體同動，也可以單純模擬。"
+- File: cad\freecad\build_cad_with_color.ps1
+  Preview: "# 使用 FreeCAD 26.3 GUI 模式自動建立全彩色 .FCStd、全彩色 STEP (AP214) 與 Web3D STL $ErrorActionPreference = 'Stop' $scriptPath = Join-Path $PSScriptRoot 'build_mech0..."
 - File: cad\freecad\build_mech03_cad.py
   Preview: "# -*- coding: utf-8 -*- r''' 機電整合丙級第三題（方形料件方向判別與排列機構）FreeCAD 高擬真 3D 實體建模與匯出腳本 完全依據 `需求/3D參考` 實體照片與機構圖重繪： 1. 鋁擠型 T 槽基板 + 黑色電木主底板 + 端子台 + 左側氣源調理組(FRL)與電..."
+- File: epson_rc70\MechatronicsC3_C4\Simulator_CAD_Import_Guide.md
+  Preview: "# Epson RC+ 7.0 機丙第三題 (MechatronicsC3_C4) 3D 環境與 C# 數位孿生連動指南 本專案已建立於： - **Epson RC+ 7.0 專案路徑**：`C:\EpsonRC70\projects\MechatronicsC3_C4\MechatronicsC3..."
 - File: Fx3uMonitor\Automation\Mech03Controller.cs
   Symbols: [Mech03Controller]
   Preview: "using Fx3uMonitor.Plc; namespace Fx3uMonitor.Automation; /// <summary> /// 機電整合丙級第三題官方 SFC 狀態機控制器（步序 1~13、4'、# 暫停點與 22~25）。 /// 純邏輯類別，便於自動化單元測試與實體 PLC..."
@@ -76,6 +82,8 @@ Architecture:
   Preview: "using System.Text.Json; using System.Text.Json.Serialization; using Fx3uMonitor.Automation; using Fx3uMonitor.Plc; namespace Fx3uMonitor.DigitalTwin; ..."
 - File: Fx3uMonitor\DigitalTwin\SelfSignedCertificateFactory.cs
   Preview: "using System.Net; using System.Net.NetworkInformation; using System.Net.Sockets; using System.Security.Cryptography; using System.Security.Cryptograph..."
+- File: Fx3uMonitor\Epson\EpsonRcClient.cs
+  Preview: "using System.Net.Sockets; using System.Text; namespace Fx3uMonitor.Epson; /// <summary> /// Epson RC+ 7.0 (SPEL+ Port #201 TCP/IP Server) 異步連線客戶端。 ///..."
 - File: Fx3uMonitor\Plc\Fx3uProtocol.cs
   Symbols: [Fx3uProtocol]
   Preview: "using System.Text; namespace Fx3uMonitor.Plc; /// <summary> /// 三菱 PLC FX3U 程式口通訊協定編解碼與封包工具。 /// </summary> public static class Fx3uProtocol {   publi..."
