@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第二階段完整開發歷程與工程思考鏈 (CoT) 檔案庫 — 115_AI01_fx3u_mech03</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #334155;
+      --text-strong: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --purple: #4f46e5;
+      --purple-soft: #eef2ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: none;
+      border: 1px solid #bae6fd;
+    }
+    .back-btn:hover { background: var(--accent); color: #fff; }
+    .title-wrap h1 { margin: 0; font-size: 17px; color: var(--text-strong); }
+    .title-wrap span { font-size: 12px; color: var(--muted); }
+
+    .container { max-width: 1140px; margin: 0 auto; padding: 22px 20px 72px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-k { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .stat-v { font-size: 22px; font-weight: 800; color: var(--text-strong); margin-top: 2px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .search-box {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .search-box input {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      min-width: 220px;
+    }
+    .action-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-strong);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: var(--subtle); }
+
+    .turn-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .turn-head {
+      padding: 13px 18px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .turn-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      color: var(--text-strong);
+      font-size: 15px;
+    }
+    .turn-num {
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--text-strong);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .tag-vision { background: var(--amber-soft); color: var(--amber); border: 1px solid #fde68a; }
+    .tag-web { background: var(--accent-soft); color: var(--accent); border: 1px solid #bae6fd; }
+    .tag-cad { background: var(--purple-soft); color: var(--purple); border: 1px solid #c7d2fe; }
+    .tag-epson { background: var(--green-soft); color: var(--green); border: 1px solid #a7f3d0; }
+    .tag-debug { background: var(--red-soft); color: var(--red); border: 1px solid #fecaca; }
+
+    .turn-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .prompt-box {
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+      font-size: 14px;
+      color: #1e3a8a;
+    }
+    .prompt-box strong { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; color: #2563eb; }
+
+    details.cot {
+      border: 1px solid #c7d2fe;
+      border-radius: 10px;
+      background: #fafaff;
+      overflow: hidden;
+    }
+    details.cot summary {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--purple);
+      background: var(--purple-soft);
+      user-select: none;
+    }
+    .cot-content {
+      padding: 12px 16px;
+      font-size: 13.5px;
+      border-top: 1px solid #e0e7ff;
+    }
+    .cot-content ol, .cot-content ul { margin: 6px 0; padding-left: 20px; }
+    .cot-content li { margin: 4px 0; }
+
+    .result-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--green-soft);
+      border: 1px solid #bbf7d0;
+      font-size: 13.5px;
+    }
+    .result-box strong.res-title { display: block; color: var(--green); font-size: 12px; margin-bottom: 4px; }
+
+    code {
+      font-family: Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--subtle);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0369a1;
+    }
+
+    .gallery-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .gallery-row img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    @media (max-width: 780px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gallery-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="back-btn" href="../index.html">← 專案總覽主頁</a>
+      <a class="back-btn" href="stage2_journey.html">📖 第二階段教學版</a>
+      <div class="title-wrap">
+        <h1>第二階段完整開發歷程與工程思考鏈 (CoT) 檔案庫</h1>
+        <span>AI 視覺 × HTTPS Web Server × FreeCAD 3D 實體 × Epson RC+ 7.0 六軸手臂整合</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats">
+      <div class="stat"><div class="stat-k">開發迭代回合</div><div class="stat-v">14 回合</div></div>
+      <div class="stat"><div class="stat-k">整合子系統</div><div class="stat-v">4 大模組</div></div>
+      <div class="stat"><div class="stat-k">自動化單元測試</div><div class="stat-v" style="color:var(--green);">65 / 65 通過</div></div>
+      <div class="stat"><div class="stat-k">FreeCAD 彩色實體</div><div class="stat-v">16 色 / 10,991 體</div></div>
+    </section>
+
+    <section class="toolbar">
+      <div class="filter-row">
+        <button class="filter-btn active" data-cat="all" type="button">全部回合 (14)</button>
+        <button class="filter-btn" data-cat="vision" type="button">📷 AI 視覺</button>
+        <button class="filter-btn" data-cat="web" type="button">🔒 HTTPS Web Server</button>
+        <button class="filter-btn" data-cat="cad" type="button">🧱 FreeCAD 3D</button>
+        <button class="filter-btn" data-cat="epson" type="button">🦾 Epson RC+ 7.0</button>
+        <button class="filter-btn" data-cat="debug" type="button">🛠️ 實戰除錯</button>
+      </div>
+      <div class="search-box">
+        <input id="search-input" type="search" placeholder="搜尋關鍵字（如 HTTPS、4066、BOM、SimSet）..." />
+        <button id="btn-expand-all" class="action-btn" type="button">全部展開 CoT</button>
+        <button id="btn-collapse-all" class="action-btn" type="button">全部收合</button>
+      </div>
+    </section>
+
+    <div id="turns-list">
+      <!-- Turn 1 -->
+      <article class="turn-card" data-cat="vision">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 01</span> 整合 Google Teachable Machine 視覺辨識與虛實同動入料</div>
+          <span class="tag tag-vision">📷 AI 視覺</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>支援新的功能 - 視覺，適用 google teachable machine。如果是 Yellow 時亮黃燈、Silver 時亮紅燈、NULL 時不亮燈。也要支援虛實同動。增加工件到入料槽。模型：https://teachablemachine.withgoogle.com/models/ggur8OhP8/</div>
+          <details class="cot" open>
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>模型標籤驗證</strong>：先抓取該模型的 <code>metadata.json</code>，確認 3 個精確分類標籤為 <code>Yellow</code>、<code>Silver</code>、<code>NULL</code>，影像輸入解析度 <code>224×224</code>。</li>
+                <li><strong>避免連續辨識塞爆入料槽</strong>：攝影機每 150ms 預測一次，必須導入「信心度門檻 (≥75%) + 連續穩定幀防抖動 + 狀態切換邊緣觸發」，確保同一工件停在鏡頭前只加入 1 顆，拿開回到 <code>NULL</code> 燈滅後再放下一顆。</li>
+                <li><strong>虛實同動燈號覆寫架構</strong>：於 <code>DigitalTwinServer</code> 新增 <code>POST /api/vision</code> 與 <code>VisionCommandReceived</code> 事件；於 <code>MainForm</code> 記錄 <code>_visionControlActive</code> 並在自動控制輪詢與手動模式下透過 <code>ApplyVisionLampOverride</code> 覆寫 PLC <code>Y15/Y16/Y17</code>。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            完成 <code>DigitalTwinStateDto.ApplyVisionLampOverride</code>、<code>POST /api/vision</code>、Web3D <code>TeachableMachineVisionController</code> 與 56 項單元測試全數通過。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 2 -->
+      <article class="turn-card" data-cat="vision">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 02</span> 補齊 WinForms 主視窗視覺入口、Step 4 分頁與獨立鏡頭頁</div>
+          <span class="tag tag-vision">📷 AI 視覺</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>沒有看到視覺的畫面（附上 WinForms 主視窗截圖）</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>使用者動線檢視</strong>：使用者啟動的是 C# WinForms 主視窗，頂部工具列與分頁原本沒有任何視覺功能入口，必須先開 3D 網頁才看得到視覺卡片。</li>
+                <li><strong>雙重直覺入口設計</strong>：於主視窗頂部新增橘色「<code>視覺辨識 (AI)</code>」按鈕，並新增第 3 個分頁「<code>視覺辨識 (Step 4)</code>」提供即時狀態、三色燈監視與離線模擬測試按鈕。</li>
+                <li><strong>跨視窗入料同步</strong>：建立獨立大畫面鏡頭頁 <code>Web3D/vision.html</code>，並於 DTO 新增遞增序號 <code>visionFeedSeq</code>，讓 <code>vision.html</code> 或 WinForms 觸發入料時，3D 數位孿生分頁自動同步掉入工件。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            完成 <code>MainForm.Designer.cs</code>、<code>MainForm.cs</code>、<code>Web3D/vision.html</code> 與 <code>LiveSyncClient</code> 跨視窗同步。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 3 -->
+      <article class="turn-card" data-cat="vision">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 03</span> 新增「清空入料槽」按鈕並確保單純模擬模式同步視覺入料</div>
+          <span class="tag tag-vision">📷 AI 視覺</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>1. 模擬的入料槽，多一個按鈕可以清空。2. 視覺辨別後，在模擬入料槽，多一個工件。</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>雙模式清空按鈕</strong>：在單純模擬 (Sim) 倉匣卡片與虛實同動 (Live) 資訊卡皆新增「清空入料槽」按鈕，實作 <code>sim.clearMagazine()</code>。</li>
+                <li><strong>Sim 模式背景接收外部視覺入料</strong>：切至單純模擬時原本會停止 WebSocket，故補上輕量背景同步監聽 <code>/api/state</code> 的 <code>visionFeedSeq</code>，確保從 <code>vision.html</code> 或 WinForms 辨識後，模擬入料槽同樣精準多出 1 顆工件。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            完成 <code>index.html</code> 與 <code>app.js</code> 更新並即時同步至輸出目錄，語法檢查零錯誤。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 4 -->
+      <article class="turn-card" data-cat="web">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 04</span> 升級 ASP.NET Core Kestrel Web Server，支援 HTTPS / WSS 與區網連線</div>
+          <span class="tag tag-web">🔒 HTTPS Web Server</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>新增一個功能 - web server，支援網路連線 (https)。</div>
+          <details class="cot" open>
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>技術選型決策</strong>：傳統 Windows <code>HttpListener</code> 綁定區網 HTTPS 需要系統管理員權限與 <code>netsh</code> 綁定憑證，部署門檻高；改以 .NET 10 內建 <code>FrameworkReference Include="Microsoft.AspNetCore.App"</code> 的 <strong>Kestrel</strong>，免管理員權限即可監聽 <code>0.0.0.0</code> 並原生支援 HTTPS + WSS。</li>
+                <li><strong>免手動設定自簽憑證</strong>：實作 <code>SelfSignedCertificateFactory</code>，於啟動時動態列舉本機所有有效區網 IPv4 與 <code>localhost</code> 寫入 SAN，透過 <code>X509CertificateLoader.LoadPkcs12</code> 載入記憶體供 Kestrel TLS 使用。</li>
+                <li><strong>桌面管理介面</strong>：於 WinForms 新增第 4 分頁「<code>Web Server (HTTPS)</code>」，可自訂 HTTP/HTTPS 埠號、開關區網 <code>0.0.0.0</code>、啟動／停止伺服器，並自動列出所有本機與區網網址供一鍵開啟／複製。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            新增 <code>HttpsAndWss_SelfSignedServer_ServesApiStaticAndSecureWebSocket</code> 測試，57 項測試全數通過。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 5 -->
+      <article class="turn-card" data-cat="web">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 05</span> 新增 Web 遠端監控中心 (monitor.html)：遠端連線、啟動與全部 32 點 X/Y</div>
+          <span class="tag tag-web">🔒 HTTPS Web Server</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>web server 多一個新的監控介面，支援可以連線，啟動功能。所有 XY 狀態</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>後端控制端點設計</strong>：於 <code>DigitalTwinServer</code> 新增 <code>GET /api/ports</code>（查詢主機 COM Port）與 <code>POST /api/control</code>（統一處理 <code>connect</code>、<code>disconnect</code>、<code>autoStart</code>、<code>autoStop</code>、<code>panelMode</code>、<code>startPulse</code>、<code>ems</code>、<code>forceY</code>、<code>toggleSimX</code>）。</li>
+                <li><strong>無阻塞 UI 執行緒橋接</strong>：於 <code>MainForm</code> 以 <code>TaskCompletionSource</code> + <code>BeginInvoke</code> 安全執行遠端控制，不彈出阻塞伺服器的 <code>MessageBox</code>，所有結果以 JSON 回傳網頁。</li>
+                <li><strong>響應式工業儀表板</strong>：建立 <code>Web3D/monitor.html</code>，透過 WSS 即時更新 16 點輸入 <code>X0~X17</code> 與 16 點輸出 <code>Y0~Y17</code>，支援手動點按強制 Y 與模擬器點按切換 X。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="gallery-row">
+            <img src="images/stage2_webserver_panel.png" alt="WinForms Web Server (HTTPS) 分頁" />
+            <img src="images/stage2_webserver_monitor.png" alt="HTTPS/WSS 瀏覽器遠端監控中心" />
+          </div>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            新增 <code>MonitorEndpoints_PortsControlAndMonitorHtml_WorkCorrectly</code> 測試，58 項測試全數通過。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 6 -->
+      <article class="turn-card" data-cat="cad">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 06</span> 以本機 FreeCAD 26.3 建立 3D 實體並匯出 STEP/STL 供 Epson 與 Web3D 使用</div>
+          <span class="tag tag-cad">🧱 FreeCAD 3D</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>使用 FreeCAD 建立 3D 實體。也是支援數位孿生。將來 3D 實體可以匯入 Epson RC++ 7.0。</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>座標系與單位精準對齊</strong>：FreeCAD 與 Epson RC+ 7.0 皆為 <code>mm / Z-up</code>，Three.js 為 <code>1 unit = 100mm / Y-up</code>；透過 <code>X=x*100, Y=-z*100, Z=y*100</code> 建構，在 Web3D 載入 STL 僅需 <code>rotateX(-PI/2)</code> 與 <code>scale(0.01)</code> 即可 100% 重合。</li>
+                <li><strong>可動分件架構</strong>：同時匯出整機組裝與依致動軸拆分的獨立 <code>.step</code> / <code>.stl</code>（底座、推料缸、升降橋、迴轉吸盤、凹槽工件），並於 Web3D 透過 <code>STLLoader</code> 新增「<code>🧱 FreeCAD 實體</code>」一鍵切換。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            產出 <code>cad/freecad/output/mech03_assembly.FCStd</code>、Epson STEP/STL 與 Web3D 切換開關。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 7 -->
+      <article class="turn-card" data-cat="cad">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 07</span> 依據「需求/3D參考」實拍照片全面重繪高擬真 FreeCAD 機構與全彩色匯出</div>
+          <span class="tag tag-cad">🧱 FreeCAD 3D</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>3D 需要重劃，請根據 需求\3D參考 ／ 3D 需要有顏色</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>實拍照片解析</strong>：將 6 張 <code>.HEIC</code> 實機照片轉檔並對照 <code>02.機構圖.png</code>，完整還原 T 型槽鋁擠型基板、黑電木主底板、U 形 CNC 銀鋁倉匣、L 形定位治具、U 形不鏽鋼折彎斜坡、雙鍍鉻光軸＋藍色大偏心凸輪＋紅色升降橫橋、銀色雙活塞水平迴轉缸＋紅色階梯形雙吸盤臂＋大圓角深凹槽工件。</li>
+                <li><strong>解決無色問題</strong>：發現 <code>freecadcmd.exe</code> 無 GUI 模組導致 <code>ViewObject</code> 為空；改以 <code>build_cad_with_color.ps1</code> 呼叫 <code>freecad.exe</code> 寫入 <code>ShapeAppearance</code> 與 <code>ImportGui.export</code>，實測 <code>.FCStd</code> 內含 16 組 <code>ShapeAppearance</code>、<code>.step</code> 內含 16 組 <code>COLOUR_RGB</code>。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            整機 STEP 升級至 10,991 個 B-Rep 彩色實體，Web3D 同步載入 10 組分色 STL 與藍色偏心凸輪即時旋轉動畫。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 8 -->
+      <article class="turn-card" data-cat="epson">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 08</span> 建立 Epson RC+ 7.0 專案 (MechatronicsC3_C4) 與 C# 數位孿生自動續動</div>
+          <span class="tag tag-epson">🦾 Epson RC+ 7.0</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>1. 建立一個 Epson RC++ 7.0 的專案（匯入 3D 環境、支援抓取黃色塑膠／銀色金屬、朝左／朝右放到機丙三入料倉）。2. C# 專案也要支援 Epson RC++ 7.0，當入料倉有工件之後，C# 的數位孿生可以繼續動作。</div>
+          <details class="cot" open>
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>Epson RC+ 7.0 專案與模擬環境</strong>：於 <code>C:\EpsonRC70\projects\MechatronicsC3_C4</code> 與 <code>C:\EpsonRC70\Simulator\MechatronicsC3_C4</code> 建立完整 SPEL+ TCP Server (<code>127.0.0.1:2001</code>) 與 3D 場景 <code>SimObjects.dat</code>，支援 <code>YELLOW_LEFT</code> / <code>YELLOW_RIGHT</code> / <code>SILVER_LEFT</code> / <code>SILVER_RIGHT</code> / <code>ALL</code> / <code>HOME</code>。</li>
+                <li><strong>C# 雙向連線與自動續動</strong>：新增 <code>EpsonRcClient.cs</code> 與 WinForms 第 5 分頁「<code>Epson RC+ 7.0 (C4 入料)</code>」；收到 <code>DONE:&lt;TYPE&gt;</code> 後自動寫入入料槽事件並遞增 <code>AutoTriggerSeq</code>，同時觸發實體／模擬 PLC 切至工作模式送出 <code>ST/RST</code> 脈衝，以及 Web3D 單純模擬自動啟動單一循環。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="gallery-row">
+            <img src="images/stage2_epson_3d_sim.png" alt="Epson RC+ 7.0 MechatronicsC3_C4 3D 模擬環境" />
+            <img src="images/stage2_epson_csharp_panel.png" alt="C# Epson RC+ 7.0 (C4 入料) 分頁" />
+          </div>
+          <div class="result-box">
+            <strong class="res-title">✅ 交付與驗證</strong>
+            新增 <code>EpsonRcClientTests.cs</code>（7 項測試），總單元測試提升至 65 / 65 通過。
+          </div>
+        </div>
+      </article>
+
+      <!-- Turn 9 -->
+      <article class="turn-card" data-cat="debug">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 09</span> 修復 Epson 專案開啟格式錯誤與 F5 建置中止</div>
+          <span class="tag tag-debug">🛠️ 實戰除錯</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>此專案格式無法在 EPSON RC+ 使用 ／ 開啟運行視窗發生錯誤：由於錯誤，創建已終止</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>十六進位位元組比對</strong>：檢查原始檔發現前 3 bytes 被 PowerShell 5.1 加上 <code>EF BB BF</code> (UTF-8 BOM)，而非 <code>45 4E 56 54 (ENVT)</code>，且 <code>DS</code> 長度未重算；改以無 BOM 原始位元組寫入並回寫精確 10 位 <code>DS</code>。</li>
+                <li><strong>SPEL+ 編譯器相容性</strong>：將 <code>Main.prg</code> 移除中文註解與全形字元，改為 100% 純英文 ASCII + 標準 CRLF 換行，成功建置產出 <code>MechatronicsC3_C4.obj</code>。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>Epson RC+ 7.0 順利開啟並通過 <code>F7</code> 編譯。</div>
+        </div>
+      </article>
+
+      <!-- Turn 10 -->
+      <article class="turn-card" data-cat="debug">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 10</span> 註冊虛擬控制器 Connection10 與修復 InvalidCastException</div>
+          <span class="tag tag-debug">🛠️ 實戰除錯</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>需要可以直接連接 MechatronicsC3_C4 ／ System.InvalidCastException: 無法將類型 Int32 轉換為 String</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li>定位註冊表路徑 <code>HKLM\SOFTWARE\WOW6432Node\Seiko Epson Corporation\EPSON RC+ 7.0\Controller</code>，新增 <code>Connection10</code> 並將 <code>NumConnections</code> / <code>CurrConnection</code> 設為 10。</li>
+                <li>比對 <code>Connection9</code> 發現 Epson 將 <code>Port</code>、<code>ControllerSubType</code> 等數值一律以 <code>REG_SZ (String)</code> 儲存，改以 <code>RegistryValueKind.String</code> 寫入後立即恢復正常。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>Epson RC+ 7.0 啟動後可直接於下拉選單連線 <code>MechatronicsC3_C4</code>。</div>
+        </div>
+      </article>
+
+      <!-- Turn 11 -->
+      <article class="turn-card" data-cat="epson">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 11</span> 翻轉機丙三機台 180°（手臂移至入料倉側）與建立 4 顆凹槽工件＋SimSet 夾放</div>
+          <span class="tag tag-epson">🦾 Epson RC+ 7.0</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>手臂移到機丙機台另一邊 ／ Epson 環境真正模擬工件（黃／銀，左／右）</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li>將機丙三機台翻轉 180° 使入料倉正對 C4 手臂前方、出料斜坡朝外側無干涉。</li>
+                <li>修正 <code>SimObjects.dat</code> 物件編號跳號問題為 1～49 嚴格連續編號，於供料盤與入料倉建立 4 組帶黑色方形凹槽＋圓孔特徵的黃／銀工件，並以 SPEL+ <code>SimSet</code> 動態控制夾取與投放顯示。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>Epson 3D 模擬器清楚呈現 4 槽供料盤、4 顆黃／銀凹槽工件與真實夾放視覺切換。</div>
+        </div>
+      </article>
+
+      <!-- Turn 12 -->
+      <article class="turn-card" data-cat="debug">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 12</span> 解決 Epson Error 4066 禁止區域運動錯誤</div>
+          <span class="tag tag-debug">🛠️ 實戰除錯</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>錯誤 4066：取決於點組合的禁止區域嘗試運動命令 (Go P(workType) -TLZ(90))</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li>供料盤位於 <code>X=250, Y=50</code> 過近 C4 底座內側禁止區，且 <code>Tool 1 (80mm)</code> 使腕關節超出範圍。</li>
+                <li>改用 <code>Tool 0</code>，將供料盤與入料倉調整至 C4 黃金作業半徑 <code>321～382 mm</code>（<code>X=320, Z=140</code> 與 <code>Y=355, Z=220/310</code>），並加上 <code>LJM</code> 最小關節移動指令。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>C4 手臂平順執行 4 種工件全路徑夾放，零碰撞、零 Error 4066。</div>
+        </div>
+      </article>
+
+      <!-- Turn 13 -->
+      <article class="turn-card" data-cat="debug">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 13</span> 根治 3D 數位孿生入料倉清空不全、排料後自生工件與推出懸空問題</div>
+          <span class="tag tag-debug">🛠️ 實戰除錯</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>入料倉無法完全清空 ／ 排料後入料倉會自己多一塊料，不能自己入料 ／ 工件推出時不是在底部而是懸空</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>清空不全</strong>：<code>setMagazineWorkpieces([])</code> 一併移除 <code>activeWorkpiece</code>，徹底歸零。</li>
+                <li><strong>禁止自動生料與時序對齊</strong>：移除 <code>ensureActiveWorkpieceForLive</code> 與 <code>startCycle</code> 內所有自動補料行為，並調整 <code>LiveSyncClient</code> 為「先入料、再推料」，加上 ES Module 版本號破除快取。</li>
+                <li><strong>消除推出懸空</strong>：在 <code>popBottomForPush()</code> 與推料動畫更新強制貼齊 <code>WP_CENTER_Y</code>，不再因掉落動畫未結束就推出而浮空。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>入料倉嚴格僅由手動／視覺／Epson 投入，清空徹底、推出貼底、排料後零殘料。</div>
+        </div>
+      </article>
+
+      <!-- Turn 14 -->
+      <article class="turn-card" data-cat="debug">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 14</span> 對齊 Epson 與 C# 模擬 PLC 的「凹槽朝左／朝右」方向</div>
+          <span class="tag tag-debug">🛠️ 實戰除錯</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>3D 模擬工件顏色正確但左右錯誤 ／ 修正 Epson 工件朝左朝右，兩個相反</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>模擬 PLC 方向佇列</strong>：於 <code>Fx3uSimulatorClient</code> 新增 <code>EnqueueWorkpieceDirection(notchSide)</code>，讓推料感測器 <code>X10 (s1)</code> 依 Epson 真實投入方向產生對應脈波（<code>left → k=2 / -90°</code>、<code>right → k=1 / +90°</code>），而非自行交替亂猜。</li>
+                <li><strong>Epson 槽位兩兩對調</strong>：將 <code>Main.prg</code> 中 <code>YELLOW_LEFT ↔ YELLOW_RIGHT</code> 與 <code>SILVER_LEFT ↔ SILVER_RIGHT</code> 對應槽位兩兩對調，使 Epson 模擬器與 C# 3D 數位孿生左右方向 100% 同步一致。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>Epson C4 夾放顏色、左右凹槽方向、模擬 PLC 感測判別與 3D 數位孿生吸盤對位全部精準一致！</div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <script>
+    const cards = Array.from(document.querySelectorAll('.turn-card'));
+    const filterBtns = Array.from(document.querySelectorAll('.filter-btn'));
+    const searchInput = document.getElementById('search-input');
+    let currentCat = 'all';
+
+    function applyFilter() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      cards.forEach((c) => {
+        const matchCat = currentCat === 'all' || c.dataset.cat === currentCat;
+        const matchText = !q || c.textContent.toLowerCase().includes(q);
+        c.style.display = (matchCat && matchText) ? '' : 'none';
+      });
+    }
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentCat = btn.dataset.cat;
+        filterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        applyFilter();
+      });
+    });
+
+    searchInput.addEventListener('input', applyFilter);
+
+    document.getElementById('btn-expand-all').addEventListener('click', () => {
+      document.querySelectorAll('details.cot').forEach((d) => { d.open = true; });
+    });
+    document.getElementById('btn-collapse-all').addEventListener('click', () => {
+      document.querySelectorAll('details.cot').forEach((d) => { d.open = false; });
+    });
+  </script>
+</body>
+</html>

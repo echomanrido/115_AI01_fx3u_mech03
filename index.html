@@ -388,8 +388,10 @@
       <span>三菱 FX3U × 機電整合丙級第三題｜專案總覽主頁</span>
     </div>
     <nav class="top-links">
-      <a class="top-link" href="md/stage1_journey.html">第一階段簡介版</a>
-      <a class="top-link" href="md/stage1_full_archive.html">第一階段完整 CoT 檔案庫</a>
+      <a class="top-link" href="md/stage1_journey.html">第一階段教學</a>
+      <a class="top-link" href="md/stage1_full_archive.html">第一階段 CoT</a>
+      <a class="top-link" href="md/stage2_journey.html">第二階段教學</a>
+      <a class="top-link" href="md/stage2_full_archive.html">第二階段 CoT</a>
       <a class="top-link" href="README.md">README.md</a>
       <a class="top-link" href="https://github.com/echomanrido/115_AI01_fx3u_mech03" target="_blank" rel="noopener">GitHub 倉庫 ↗</a>
     </nav>
@@ -401,36 +403,39 @@
       <h1>三菱 PLC FX3U 機台監控、機丙第三題自動控制與 Three.js 3D 數位孿生</h1>
       <p>
         本主頁作為整個專案的統一導覽入口，串接各個開發階段的成果網頁、實機除錯紀錄、AI 完整思考歷程 (CoT) 與技術規格文件。
-        目前已完成 <strong>第一階段</strong> 全部開發與實機驗證，後續階段將持續掛載於下方階段卡片中。
+        目前已完成 <strong>第一階段與第二階段</strong> 全部開發與實機／模擬驗證，涵蓋 AI 視覺辨識、HTTPS Web Server 遠端監控、FreeCAD 全彩色 3D 實體與 Epson RC+ 7.0 六軸手臂數位孿生續動。
       </p>
       <div class="pill-row">
         <span class="pill">💻 C# .NET 10 / WinForms / xUnit</span>
         <span class="pill">🔌 三菱 FX3U Serial Port (9600, 7, Even, 1)</span>
         <span class="pill">⚙️ 官方 SFC 步序 1~13 &amp; 22~25</span>
-        <span class="pill">🧊 Three.js 0.170.0 + WebSocket 虛實同動</span>
+        <span class="pill">🧊 Three.js + FreeCAD 26.3 全彩色 3D</span>
+        <span class="pill">📷 Google Teachable Machine AI 視覺</span>
+        <span class="pill">🔒 Kestrel HTTPS / WSS Web Server</span>
+        <span class="pill">🦾 Epson RC+ 7.0 (C4 TCP/IP 入料續動)</span>
       </div>
     </section>
 
     <section class="stats-grid">
       <div class="stat-card">
         <div class="stat-label">目前進度</div>
-        <div class="stat-value">第 1 階段完成</div>
-        <div class="stat-sub">含 Step 1 / 2 / 3 全部實機整合</div>
+        <div class="stat-value">第 1～2 階段完成</div>
+        <div class="stat-sub">涵蓋 Step 1～7 全系統虛實整合</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">自動化單元測試</div>
-        <div class="stat-value" style="color: var(--green);">51 / 51 通過</div>
-        <div class="stat-sub">Release 建置 0 警告 0 錯誤</div>
+        <div class="stat-value" style="color: var(--green);">65 / 65 通過</div>
+        <div class="stat-sub">含 HTTPS/WSS、視覺與 Epson TCP 測試</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">實機與實物迭代</div>
-        <div class="stat-value">10+ 回合</div>
-        <div class="stat-sub">涵蓋感測器脈波、SFC 與 3D 實物對齊</div>
+        <div class="stat-label">實機與模擬迭代</div>
+        <div class="stat-value">24+ 回合</div>
+        <div class="stat-sub">涵蓋感測脈波、FreeCAD 實體與 Epson C4</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">完整對話與 CoT</div>
-        <div class="stat-value">147 筆 / 53 則</div>
-        <div class="stat-sub">100% 無損保存於第一階段檔案庫</div>
+        <div class="stat-label">完整教學與 CoT</div>
+        <div class="stat-value">雙階段歸檔</div>
+        <div class="stat-sub">Stage 1 + Stage 2 教學與 CoT 檔案庫</div>
       </div>
     </section>
 
@@ -476,14 +481,50 @@
         </div>
       </article>
 
-      <!-- 第二階段預留 -->
-      <article class="stage-card upcoming">
+      <!-- 第二階段 -->
+      <article class="stage-card active">
         <div class="stage-head">
           <div class="stage-title-group">
-            <h2>第二階段：待擴充（預留階段入口）</h2>
-            <p>後續開發第二階段功能或新題組後，將直接於此處掛載 <code>md/stage2_journey.html</code> 與完整檔案庫連結。</p>
+            <h2>第二階段：AI 視覺辨識 × HTTPS Web Server 遠端監控 × FreeCAD 全彩色 3D × Epson RC+ 7.0 整合</h2>
+            <p>整合 Google Teachable Machine 視覺控制燈號與入料、升級 ASP.NET Core Kestrel HTTPS/WSS 遠端監控中心、以 FreeCAD 26.3 依實拍重繪 16 色 3D 實體，並完成 Epson RC+ 7.0 (<code>MechatronicsC3_C4</code>) 抓取入料與 C# 數位孿生自動續動。</p>
           </div>
-          <span class="status-badge status-soon">⏳ 即將推出 (Stage 2)</span>
+          <span class="status-badge status-done">✔ 已完成（第二階段）</span>
+        </div>
+
+        <div class="btn-row">
+          <a class="btn btn-primary" href="md/stage2_journey.html">📖 開啟第二階段｜教學簡報版 (stage2_journey.html)</a>
+          <a class="btn btn-dark" href="md/stage2_full_archive.html">🗂️ 開啟第二階段｜完整開發歷程與 CoT 檔案庫 (stage2_full_archive.html)</a>
+        </div>
+
+        <div class="thumb-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+          <a class="thumb-card" href="md/stage2_journey.html#webserver">
+            <img src="md/images/stage2_webserver_panel.png" alt="Web Server (HTTPS) 管理分頁" />
+            <div class="thumb-caption">
+              Web Server (HTTPS)：Kestrel 雙協定區網伺服器
+              <span class="thumb-sub">自動自簽憑證、HTTP :5088 / HTTPS :5443 與區網網址清單</span>
+            </div>
+          </a>
+          <a class="thumb-card" href="md/stage2_journey.html#webserver">
+            <img src="md/images/stage2_webserver_monitor.png" alt="FX3U Web 遠端監控中心 (monitor.html)" />
+            <div class="thumb-caption">
+              Web 遠端監控中心 (monitor.html)
+              <span class="thumb-sub">WSS 即時連線、遠端 PLC 連線啟動與 32 點 X/Y 監控控制</span>
+            </div>
+          </a>
+          <a class="thumb-card" href="md/stage2_journey.html#epson">
+            <img src="md/images/stage2_epson_3d_sim.png" alt="Epson RC+ 7.0 MechatronicsC3_C4 3D 模擬環境" />
+            <div class="thumb-caption">
+              Epson RC+ 7.0：MechatronicsC3_C4 3D 模擬環境
+              <span class="thumb-sub">C4 六軸手臂、4 槽供料盤黃／銀凹槽工件與 SimSet 夾放模擬</span>
+            </div>
+          </a>
+          <a class="thumb-card" href="md/stage2_journey.html#epson">
+            <img src="md/images/stage2_epson_csharp_panel.png" alt="C# WinForms Epson RC+ 7.0 (C4 入料) 分頁" />
+            <div class="thumb-caption">
+              C# × Epson 虛實整合與數位孿生自動續動
+              <span class="thumb-sub">TCP/IP 雙向控制、自動同步入料槽方向並接手加工循環</span>
+            </div>
+          </a>
         </div>
       </article>
 
@@ -519,7 +560,7 @@
         <pre># 建置解決方案 (Release)
 dotnet build Fx3uMonitor.slnx -c Release
 
-# 執行全部 51 項 xUnit 單元測試
+# 執行全部 65 項 xUnit 單元測試
 dotnet test Fx3uMonitor.slnx -c Release --no-build
 
 # 啟動 WinForms 主程式（含模擬器物理回饋 &amp; 3D 數位孿生）

@@ -1,0 +1,7 @@
+支援新的功能 - 視覺，適用google teachable machine。
+如果是Yellow時，亮黃燈。
+如果是Silver時，亮紅燈。
+如果是NULL時，不亮燈。
+也要支援虛實同動。增加工件到入料槽。
+
+https://teachablemachine.withgoogle.com/models/ggur8OhP8/

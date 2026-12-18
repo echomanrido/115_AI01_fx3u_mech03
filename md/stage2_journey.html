@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第二階段教學｜AI 視覺 × HTTPS Web Server × FreeCAD 3D × Epson RC+ 7.0 數位孿生</title>
+  <style>
+    :root,
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-code: #0f172a;
+      --border: #e2e8f0;
+      --text: #334155;
+      --text-strong: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --purple: #4f46e5;
+      --purple-soft: #eef2ff;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+      --sidebar-w: 268px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-card: #111a2e;
+      --bg-subtle: #162238;
+      --bg-code: #060a14;
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #cbd5e1;
+      --text-strong: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --purple: #818cf8;
+      --purple-soft: rgba(129, 140, 248, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft JhengHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.72;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .layout { display: flex; min-height: 100vh; }
+
+    /* ===== 左側導覽列 ===== */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--sidebar-w);
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 30;
+    }
+    .side-brand {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-strong);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .side-brand small {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 6px 0 4px;
+    }
+    .nav-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+    .nav-list a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .nav-list a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+    .side-actions {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .side-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-strong);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .side-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .side-btn:hover { opacity: 0.92; text-decoration: none; }
+
+    /* ===== 右側主內容 ===== */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 28px 32px 72px;
+      max-width: 1120px;
+    }
+
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--green);
+      background: var(--green-soft);
+      border: 1px solid rgba(5, 150, 105, 0.3);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 { margin: 0 0 10px; font-size: clamp(22px, 2.8vw, 30px); color: var(--text-strong); line-height: 1.35; }
+    .hero p { margin: 0 0 16px; color: var(--text-muted); font-size: 15px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    section.card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+    section.card h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    section.card h3 { margin: 18px 0 8px; font-size: 16px; color: var(--text-strong); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .feature-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+    }
+    .feature-box h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--text-strong); }
+    .feature-box p, .feature-box li { font-size: 13.5px; margin: 4px 0; }
+    .feature-box ul { margin: 6px 0 0; padding-left: 18px; }
+
+    .img-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    figure {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+    }
+    figure img {
+      width: 100%;
+      display: block;
+      cursor: zoom-in;
+      background: #0b1120;
+    }
+    figcaption {
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+    }
+    figcaption strong { color: var(--text-strong); display: block; margin-bottom: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+    }
+    th { background: var(--bg-subtle); color: var(--text-strong); font-weight: 700; }
+
+    pre {
+      background: var(--bg-code);
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12.8px;
+      line-height: 1.6;
+      margin: 10px 0;
+    }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.92em;
+      background: var(--bg-subtle);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--accent);
+    }
+    pre code { background: none; padding: 0; color: inherit; }
+
+    .callout {
+      padding: 13px 16px;
+      border-radius: 10px;
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      margin: 12px 0;
+      font-size: 13.8px;
+    }
+    .callout.warn { border-left-color: var(--amber); background: var(--amber-soft); }
+    .callout.ok { border-left-color: var(--green); background: var(--green-soft); }
+
+    .step-list {
+      counter-reset: step;
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-list li {
+      position: relative;
+      padding: 11px 14px 11px 44px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13.8px;
+    }
+    .step-list li::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      left: 12px;
+      top: 11px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 圖片點擊放大燈箱 */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+
+    @media (max-width: 960px) {
+      .sidebar { position: static; width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .layout { flex-direction: column; }
+      .main { margin-left: 0; padding: 18px 16px 48px; }
+      .grid-2, .img-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- 左側固定目錄 -->
+    <aside class="sidebar">
+      <div class="side-brand">
+        <small>Stage 2 教學實戰指南</small>
+        AI 視覺 × HTTPS Web Server × FreeCAD × Epson RC+ 7.0
+      </div>
+
+      <div>
+        <div class="nav-group-title">章節目錄</div>
+        <ul class="nav-list">
+          <li><a href="#overview">0. 第二階段總覽與系統架構</a></li>
+          <li><a href="#vision">1. Teachable Machine AI 視覺</a></li>
+          <li><a href="#webserver">2. HTTPS Web Server 與遠端監控</a></li>
+          <li><a href="#freecad">3. FreeCAD 全彩色 3D 實體建模</a></li>
+          <li><a href="#epson">4. Epson RC+ 7.0 模擬與數位孿生續動</a></li>
+          <li><a href="#debugging">5. 實機除錯與關鍵避坑整理</a></li>
+          <li><a href="#quickstart">6. 快速啟動與驗證指令</a></li>
+        </ul>
+      </div>
+
+      <div class="side-actions">
+        <a class="side-btn primary" href="stage2_full_archive.html">🗂️ 開啟第二階段完整 CoT 檔案庫</a>
+        <a class="side-btn" href="../index.html">🏠 返回專案總覽主頁</a>
+        <a class="side-btn" href="stage1_journey.html">📖 回顧第一階段教學</a>
+        <button id="btn-theme" class="side-btn" type="button">🌓 切換明亮 / 深色主題</button>
+      </div>
+    </aside>
+
+    <!-- 主內容 -->
+    <main class="main">
+      <header class="hero" id="overview">
+        <span class="kicker">🚀 第二階段完工（Step 4 ～ Step 7）· 65 / 65 單元測試通過</span>
+        <h1>AI 視覺分類、HTTPS Web Server 遠端監控、FreeCAD 全彩色 3D 實體與 Epson RC+ 7.0 六軸手臂整合教學</h1>
+        <p>
+          延續第一階段的 FX3U PLC 監控、機丙第三題 SFC 自動控制與 Three.js 數位孿生，第二階段進一步將系統升級為完整工業 4.0 虛實整合架構：
+          導入 <strong>Google Teachable Machine</strong> 影像辨識控制燈號與自動入料、升級 <strong>ASP.NET Core Kestrel HTTPS/WSS Web Server</strong> 實現跨裝置遠端監控與啟動、
+          以 <strong>FreeCAD 26.3</strong> 依實拍照片重建全彩色 3D CAD 實體，並完整建立 <strong>Epson RC+ 7.0 (`MechatronicsC3_C4`)</strong> 虛擬控制器專案，達成「六軸手臂夾取工件放入入料倉 → C# 數位孿生自動繼續加工」的端到端連動！
+        </p>
+        <div class="pill-row">
+          <span class="pill">📷 Google Teachable Machine</span>
+          <span class="pill">🔒 Kestrel HTTPS / WSS (5443)</span>
+          <span class="pill">📡 Web 遠端監控中心 (monitor.html)</span>
+          <span class="pill">🧱 FreeCAD 26.3 全彩色 STEP / STL</span>
+          <span class="pill">🦾 Epson RC+ 7.0 (C4 TCP/IP)</span>
+          <span class="pill">✅ xUnit 65 / 65 通過</span>
+        </div>
+      </header>
+
+      <!-- 0. 系統架構 -->
+      <section class="card">
+        <h2>🗺️ 系統整合架構總覽</h2>
+        <pre><code>┌──────────────────────────┐        TCP/IP (127.0.0.1:2001)        ┌───────────────────────────────────────────┐
+│   Epson RC+ 7.0 (C4)     │ ◄──────────────────────────────────► │       C# Fx3uMonitor (.NET 10 WinForms)   │
+│  MechatronicsC3_C4.sprj  │   YELLOW_LEFT / SILVER_RIGHT / ALL   │  • 實體 FX3U (COM) / 虛擬物理模擬 PLC    │
+│  3D Simulator + SimSet   │   DONE:&lt;TYPE&gt; → 觸發數位孿生自動續動  │  • Mech03Controller 官方 SFC 狀態機       │
+└──────────────────────────┘                                      │  • EpsonRcClient + 入料方向佇列同步       │
+                                                                  │  • ASP.NET Core Kestrel Web Server        │
+┌──────────────────────────┐        HTTPS / WSS (:5443)           │    (HTTP :5088 + HTTPS :5443 + 0.0.0.0)   │
+│ 手機 / 區網瀏覽器多端存取 │ ◄──────────────────────────────────► └─────────────────────┬─────────────────────┘
+│ • /monitor.html 遠端監控  │   GET /api/state, /api/ports                              │ 匯出全彩色 STEP / STL
+│ • /vision.html  AI 鏡頭   │   POST /api/control, /api/vision                          ▼
+│ • /             3D 孿生   │   WSS /ws 即時 X/Y &amp; SFC 推播        ┌───────────────────────────────────────────┐
+└──────────────────────────┘                                      │ FreeCAD 26.3 參數化建模 (16 色 B-Rep)     │
+                                                                  │ • mech03_assembly.FCStd / epson_rc70/*.step│
+                                                                  │ • Web3D/models/*.stl (支援即時切換實體)    │
+                                                                  └───────────────────────────────────────────┘</code></pre>
+      </section>
+
+      <!-- 1. AI 視覺 -->
+      <section class="card" id="vision">
+        <h2>📷 1. Google Teachable Machine AI 視覺辨識 (Step 4)</h2>
+        <p>
+          整合預設模型 <code>https://teachablemachine.withgoogle.com/models/ggur8OhP8/</code>（類別：<code>Yellow</code>、<code>Silver</code>、<code>NULL</code>），
+          在 <strong>WinForms 主視窗 (`視覺辨識 (Step 4)`)</strong>、<strong>獨立鏡頭頁 (`/vision.html`)</strong> 與 <strong>3D 數位孿生右側面板</strong> 三處皆可操作，並同步驅動實體／模擬 PLC 三色燈與 3D 入料槽。
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>辨識類別</th>
+              <th>PLC 燈塔輸出覆寫</th>
+              <th>3D 入料槽動作（狀態邊緣防抖動觸發）</th>
+              <th>虛實同動 API</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Yellow</strong></td>
+              <td>亮黃燈（<code>Y16 = ON</code>、<code>Y15/Y17 = OFF</code>）</td>
+              <td>自動加入 1 顆<strong>黃色塑膠</strong>工件至入料槽（上限 4 件）</td>
+              <td><code>POST /api/vision</code></td>
+            </tr>
+            <tr>
+              <td><strong>Silver</strong></td>
+              <td>亮紅燈（<code>Y15 = ON</code>、<code>Y16/Y17 = OFF</code>）</td>
+              <td>自動加入 1 顆<strong>銀色金屬</strong>工件至入料槽（上限 4 件）</td>
+              <td><code>POST /api/vision</code></td>
+            </tr>
+            <tr>
+              <td><strong>NULL</strong></td>
+              <td>不亮燈（<code>Y15/Y16/Y17</code> 全滅）</td>
+              <td>不加入工件（作為下一次放入工件的重置條件）</td>
+              <td><code>POST /api/vision</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout ok">
+          <strong>入料槽安全規則：</strong>為符合真實工業情境，系統已移除所有「排料後自動補生工件」行為；入料槽可透過「<strong>清空入料槽</strong>」一鍵歸零，且僅能由手動按鈕、AI 視覺或 Epson C4 手臂投入工件。
+        </div>
+      </section>
+
+      <!-- 2. HTTPS Web Server & 遠端監控 -->
+      <section class="card" id="webserver">
+        <h2>🔒 2. 內建 HTTPS Web Server 與遠端監控中心 (Step 5)</h2>
+        <p>
+          為了解決瀏覽器在非 <code>localhost</code> 區網連線下必須使用 <strong>HTTPS</strong> 才能開啟攝影機（<code>getUserMedia</code>）與加密 WebSocket (<code>WSS</code>) 的需求，
+          後端從傳統 <code>HttpListener</code> 全面升級為 <strong>ASP.NET Core Kestrel</strong>，免系統管理員權限即可監聽 <code>0.0.0.0</code> 並於啟動時自動在記憶體中產生含本機所有區網 IPv4 SAN 的自簽 X.509 憑證（<code>SelfSignedCertificateFactory</code>）。
+        </p>
+
+        <div class="img-grid">
+          <figure>
+            <img src="images/stage2_webserver_panel.png" alt="圖 1：WinForms Web Server (HTTPS) 管理分頁" />
+            <figcaption>
+              <strong>圖 1：WinForms「Web Server (HTTPS)」管理分頁</strong>
+              同時監聽 HTTP :5088 與 HTTPS :5443（區網 0.0.0.0），自動列出本機與所有區網 IP 之 <code>/monitor.html</code>、<code>/</code>、<code>/vision.html</code> 網址並支援一鍵開啟／複製。
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="images/stage2_webserver_monitor.png" alt="圖 2：HTTPS/WSS 瀏覽器遠端監控中心 (monitor.html)" />
+            <figcaption>
+              <strong>圖 2：FX3U Web 遠端監控中心 (<code>https://localhost:5443/monitor.html</code>)</strong>
+              透過 WSS 即時同步，支援遠端切換實體 PLC／模擬器連線、啟動自動控制與 ST/RST、急停 EMS，並完整監控與控制全部 16 點 X 與 16 點 Y。
+            </figcaption>
+          </figure>
+        </div>
+
+        <h3>新增 REST 與 WebSocket 端點一覽</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>路徑</th>
+              <th>協定 / 方法</th>
+              <th>用途說明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>/monitor.html</code></td><td>GET (HTTP / HTTPS)</td><td>響應式 Web 遠端監控介面（連線、啟動、全部 X0~X17 / Y0~Y17）</td></tr>
+            <tr><td><code>/vision.html</code></td><td>GET (HTTP / HTTPS)</td><td>獨立大畫面 Google Teachable Machine 視覺鏡頭辨識頁</td></tr>
+            <tr><td><code>/ws</code></td><td>WS / WSS</td><td>雙協定即時機台狀態推播（含 X/Y、SFC、視覺與 Epson 入料序號）</td></tr>
+            <tr><td><code>/api/ports</code></td><td>GET</td><td>即時回傳主機可用 COM Port 清單給網頁端下拉選單</td></tr>
+            <tr><td><code>/api/control</code></td><td>POST</td><td>遠端執行 <code>connect</code> / <code>disconnect</code> / <code>autoStart</code> / <code>panelMode</code> / <code>startPulse</code> / <code>ems</code> / <code>forceY</code> / <code>toggleSimX</code></td></tr>
+            <tr><td><code>/api/vision</code></td><td>POST</td><td>接收視覺辨識結果，即時覆寫 PLC 燈號並同步入料槽</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 3. FreeCAD 3D 實體 -->
+      <section class="card" id="freecad">
+        <h2>🧱 3. FreeCAD 26.3 全彩色 3D 實體建模與實拍還原 (Step 6)</h2>
+        <p>
+          依據 <code>需求/3D參考</code> 內全部機構圖與 6 張機台／工件實拍照片（含 HEIC 轉換檢視），以 <strong>FreeCAD 26.3 Python 腳本</strong>（<code>cad/freecad/build_mech03_cad.py</code>）
+          採用標準工程單位 <strong>mm、Z-up 右手座標系</strong> 完整重繪 16 組獨立上色 B-Rep 實體：
+        </p>
+
+        <div class="grid-2">
+          <div class="feature-box">
+            <h4>📐 依實拍照片精準還原之關鍵機構</h4>
+            <ul>
+              <li>底部多條溝槽 <strong>T 型槽鋁擠型基板</strong>＋<strong>黑色電木底板</strong>＋左側端子台、FRL 與 4 聯電磁閥。</li>
+              <li><strong>U 形 CNC 銀鋁倉匣</strong>＋下置推料缸 A＋L 形鋁支架姿勢感測器 S1 (<code>X10</code>)。</li>
+              <li><strong>L 形定位導軌</strong>＋<strong>U 形折彎不鏽鋼出料斜坡</strong>＋半透明集料盒與黃色海綿。</li>
+              <li>右側<strong>雙鍍鉻光軸導柱</strong>＋<strong>藍色大偏心凸輪</strong>＋<strong>紅色陽極水平升降橫橋</strong>。</li>
+              <li><strong>銀色水平雙活塞迴轉缸</strong>＋<strong>紅色階梯形雙吸盤橫臂</strong>＋長／短黑色雙吸盤。</li>
+              <li>真實比例 <code>105×60×30 mm</code> 銀鋁／黃塑工件：一側<strong>大圓角深方形凹槽</strong>，一側帶 <code>Ø9 mm</code> 小圓孔。</li>
+            </ul>
+          </div>
+          <div class="feature-box">
+            <h4>🎨 雙重匯出：Epson RC+ 7.0 與 Web3D 數位孿生</h4>
+            <ul>
+              <li><strong>全彩色 <code>.FCStd</code></strong>：透過 <code>build_cad_with_color.ps1</code> 呼叫 FreeCAD GUI 模式寫入完整 <code>GuiDocument.xml</code> 與 16 組 <code>ShapeAppearance</code>。</li>
+              <li><strong>全彩色 AP214 <code>.step</code></strong>：透過 <code>ImportGui.export</code> 內嵌 16 組 <code>COLOUR_RGB</code> / <code>STYLED_ITEM</code>，輸出整機與 7 組可動分件供 Epson RC+ 7.0 匯入。</li>
+              <li><strong>Web3D 即時切換</strong>：同步匯出 10 個分色 <code>.stl</code> 至 <code>Web3D/models/</code>，在 3D 頁面點擊「<strong>🧱 FreeCAD 實體</strong>」即可即時切換並跟著 PLC 虛實同動（含藍色偏心凸輪旋轉）。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Epson RC+ 7.0 -->
+      <section class="card" id="epson">
+        <h2>🦾 4. Epson RC+ 7.0 (MechatronicsC3_C4) 3D 模擬與 C# 數位孿生續動 (Step 7)</h2>
+        <p>
+          於本機 <code>C:\EpsonRC70\projects\MechatronicsC3_C4\</code> 建立標準 Epson RC+ 7.0 專案，並於 <code>C:\EpsonRC70\Simulator\MechatronicsC3_C4\</code>
+          建構專屬虛擬控制器與 49 物件全彩色 3D 環境（機丙三機台翻轉 180° 使入料倉正對 C4 手臂前方、出料斜坡朝外無干涉；右側擺放 4 槽供料盤與黃左／黃右／銀左／銀右 4 顆帶黑色凹槽工件）。
+        </p>
+
+        <div class="img-grid">
+          <figure>
+            <img src="images/stage2_epson_3d_sim.png" alt="圖 3：Epson RC+ 7.5.1B 連接 MechatronicsC3_C4 3D 模擬環境" />
+            <figcaption>
+              <strong>圖 3：Epson RC+ 7.0 (<code>MechatronicsC3_C4</code>) 3D 模擬環境</strong>
+              C4 六軸手臂直接位於入料倉側，右側供料盤清楚呈現黃左／黃右／銀左／銀右 4 顆凹槽工件，透過 SPEL+ <code>SimSet</code> 即時模擬取料與放進機丙三入料倉。
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="images/stage2_epson_csharp_panel.png" alt="圖 4：C# WinForms Epson RC+ 7.0 (C4 入料) 分頁" />
+            <figcaption>
+              <strong>圖 4：C#「Epson RC+ 7.0 (C4 入料)」連線與自動續動分頁</strong>
+              透過 TCP/IP (<code>127.0.0.1:2001</code>) 遠端下達抓取指令，收到 <code>DONE:&lt;TYPE&gt;</code> 後自動同步工件顏色與左右方向至 3D 入料槽，並觸發 C# 模擬／實體 PLC 繼續完成加工循環！
+            </figcaption>
+          </figure>
+        </div>
+
+        <h3>端到端操作教學步驟</h3>
+        <ol class="step-list">
+          <li><strong>開啟 Epson RC+ 7.0</strong>：點選 <strong>專案 → 開啟</strong>，載入 <code>C:\EpsonRC70\projects\MechatronicsC3_C4\MechatronicsC3_C4.sprj</code>，於上方「連接」下拉選單確認已連線至虛擬控制器 <strong><code>MechatronicsC3_C4</code></strong>。</li>
+          <li><strong>開啟 3D 模擬器並啟動伺服器</strong>：點擊工具列模擬器圖示確認 3D 畫面，按 <code>F7</code> 建置後按 <code>F5</code> 開啟運行視窗，選擇 <strong><code>main</code></strong> 按「開始」啟動 TCP/IP Server（監聽 <code>127.0.0.1:2001</code>）。</li>
+          <li><strong>啟動 C# 主程式與 3D 數位孿生</strong>：在 <code>Fx3uMonitor</code> 連線至實體 PLC 或模擬器模式，點選「<strong>3D 數位孿生</strong>」（或到「Web Server (HTTPS)」分頁開啟 <code>https://localhost:5443/</code>）。</li>
+          <li><strong>連線 Epson 並觸發夾放續動</strong>：切至「<strong>Epson RC+ 7.0 (C4 入料)</strong>」分頁按「<strong>連線 Epson RC+ 7.0</strong>」，勾選「自動同步至 3D 入料槽並觸發繼續動作」，點擊任一工件按鈕（如「抓取 黃色塑膠 (凹槽朝左)」），即可看見 C4 手臂夾取放入入料倉，完成後 3D 數位孿生立即接手完成推料、方向判別、迴轉 ±90°、吸取與排料！</li>
+        </ol>
+      </section>
+
+      <!-- 5. 除錯實戰 -->
+      <section class="card" id="debugging">
+        <h2>🛠️ 5. 第二階段實戰除錯與關鍵避坑紀錄</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>遇到的實際問題</th>
+              <th>根因分析</th>
+              <th>最終解決方案</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>FreeCAD 匯出之 <code>.FCStd</code> 與 <code>.step</code> 全灰無色</td>
+              <td><code>freecadcmd.exe</code> 無 GUI 模組，<code>ViewObject</code> 為 <code>None</code>，未寫入 <code>GuiDocument.xml</code> 與 <code>COLOUR_RGB</code>。</td>
+              <td>改透過 <code>freecad.exe</code> + <code>ImportGui.export</code> 與 <code>ShapeAppearance</code>，實測產出 16 組獨立色彩。</td>
+            </tr>
+            <tr>
+              <td>Epson 跳出「此專案格式無法在 EPSON RC+ 使用」</td>
+              <td>PowerShell 5.1 <code>-Encoding UTF8</code> 自動加入 UTF-8 BOM (<code>EF BB BF</code>) 且未重算 <code>ENVT0100</code> 標頭 <code>DS</code> 長度。</td>
+              <td>改以無 BOM 原始位元組寫入，保持開頭為 <code>45 4E 56 54 (ENVT)</code> 並精準回寫 10 位 <code>DS</code> 長度。</td>
+            </tr>
+            <tr>
+              <td>Epson <code>F5</code> 建置中止</td>
+              <td><code>Main.prg</code> 註解含中文 Big5 多位元組與 LF 換行。</td>
+              <td>全檔改為 100% 純英文 ASCII + 標準 CRLF 換行（<code>nonAscii=0</code>）。</td>
+            </tr>
+            <tr>
+              <td>註冊 <code>MechatronicsC3_C4</code> 後開啟 RC+ 報 <code>InvalidCastException</code></td>
+              <td>Epson 登錄檔 <code>Controller\Connection10</code> 內 <code>Port</code> 與 <code>ControllerSubType</code> 須為 <code>REG_SZ (String)</code> 而非 <code>DWORD</code>。</td>
+              <td>改以 <code>RegistryValueKind.String</code> 寫入所有鍵值，重新啟動 RC+ 立即正常連線。</td>
+            </tr>
+            <tr>
+              <td>Epson 模擬器報 <code>Error 4066</code>（禁止區域）</td>
+              <td>供料盤 <code>X=250</code> 過近底座中心且 <code>Tool 1</code> 偏移超出關節禁止區。</td>
+              <td>調整至 C4 黃金作業半徑 <code>X=320, Y=30..210, Z=140</code>、入料倉 <code>Y=355</code>，改用 <code>Tool 0</code> 並加 <code>LJM</code>。</td>
+            </tr>
+            <tr>
+              <td>3D 數位孿生排料後自動多出一片料／推出時懸空／左右相反</td>
+              <td><code>ensureActiveWorkpieceForLive</code> 自動生料、入料與推料順序錯位、掉落動畫未貼底、模擬 PLC 未讀取 Epson 真實左右方向。</td>
+              <td>徹底移除自動生料、先入料再推料、推出強制貼齊 <code>WP_CENTER_Y</code>，並於 <code>Fx3uSimulatorClient</code> 新增 <code>EnqueueWorkpieceDirection</code> 佇列對齊左右方向。</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 6. 快速指令 -->
+      <section class="card" id="quickstart">
+        <h2>⚡ 6. 快速建置、測試與重繪 CAD 指令</h2>
+        <pre><code># 1. 建置並執行全部 65 項 xUnit 單元測試（含 HTTPS/WSS、視覺、遠端監控與 Epson TCP 測試）
+dotnet test Fx3uMonitor.slnx
+
+# 2. 啟動 C# 主程式（含 Step 1~5 全分頁：I/O、自動控制、視覺、HTTPS Web Server、Epson C4）
+dotnet run --project Fx3uMonitor\Fx3uMonitor.csproj
+
+# 3. 修改 FreeCAD 參數後一鍵重產全彩色 .FCStd、Epson STEP 與 Web3D 分色 STL
+&amp; "cad\freecad\build_cad_with_color.ps1"</code></pre>
+      </section>
+    </main>
+  </div>
+
+  <!-- 燈箱放大 -->
+  <div id="lightbox" class="lightbox" title="點擊任意處關閉">
+    <img id="lightbox-img" src="" alt="放大預覽" />
+  </div>
+
+  <script>
+    // 主題切換
+    const btnTheme = document.getElementById('btn-theme');
+    btnTheme.addEventListener('click', () => {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+    });
+
+    // 圖片點擊燈箱放大
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lightbox-img');
+    document.querySelectorAll('figure img').forEach((img) => {
+      img.addEventListener('click', () => {
+        lbImg.src = img.src;
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+  </script>
+</body>
+</html>
