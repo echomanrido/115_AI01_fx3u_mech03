@@ -1,0 +1,98 @@
+## WORKSPACE EXECUTIVE SUMMARY (YAML)
+# Generated: 2026-12-18T23:18:22.1820239+08:00
+# Root: D:\Test_Wugo\000.VibeCoding機丙\115_AI01_fx3u_mech03
+Architecture:
+  Type: Backend (C#/.NET)
+  Scale: 36 relevant source files
+  Components: 0
+  Controllers: 1
+  Models: 0
+  Services: 0
+---
+- File: Fx3uMonitor\Fx3uMonitor.csproj
+  Preview: "<Project Sdk='Microsoft.NET.Sdk'>  <PropertyGroup>   <OutputType>WinExe</OutputType>   <TargetFramework>net10.0-windows</TargetFramework>   <Nullable>..."
+- File: Fx3uMonitor.Tests\Fx3uMonitor.Tests.csproj
+  Preview: "<Project Sdk='Microsoft.NET.Sdk'>  <PropertyGroup>   <TargetFramework>net10.0-windows</TargetFramework>   <ImplicitUsings>enable</ImplicitUsings>   <N..."
+- File: Fx3uMonitor.slnx
+  Preview: "<Solution>  <Project Path='Fx3uMonitor.Tests/Fx3uMonitor.Tests.csproj' />  <Project Path='Fx3uMonitor/Fx3uMonitor.csproj' /> </Solution> "
+- File: README.md
+  Preview: "# 115_AI01_fx3u_mech03 — 三菱 PLC FX3U 機台監控、機丙第三題自動控制與 Three.js 3D 數位孿生 本專案使用 **C# (.NET 10 / Windows Forms / Visual Studio 2026)** 與 **Three.js**，透過 AI..."
+- File: Fx3uMonitor\MainForm.cs
+  Symbols: [MainForm]
+  Preview: "using System.Diagnostics; using Fx3uMonitor.Automation; using Fx3uMonitor.DigitalTwin; using Fx3uMonitor.Plc; namespace Fx3uMonitor; public partial cl..."
+- File: Fx3uMonitor\MainForm.Designer.cs
+  Symbols: [MainForm]
+  Preview: "#nullable enable using Fx3uMonitor.Automation; using Fx3uMonitor.Controls; namespace Fx3uMonitor; partial class MainForm {   private System.ComponentM..."
+- File: Fx3uMonitor\Program.cs
+  Symbols: [Program, Main]
+  Preview: "namespace Fx3uMonitor; internal static class Program {   [STAThread]   private static void Main()   {     ApplicationConfiguration.Initialize();     A..."
+- File: Fx3uMonitor\SourceCodeTraceForm.cs
+  Symbols: [SourceCodeMapper]
+  Preview: "using Fx3uMonitor.Automation; namespace Fx3uMonitor; /// <summary> /// 原始碼即時反白追蹤工具（同時支援 C# Mech03Controller.cs 與 JavaScript Web3D/app.js）。 /// </summa..."
+- File: Fx3uMonitor\WorkflowMonitorForm.cs
+  Symbols: [WorkflowMo]
+  Preview: "using System.Drawing.Drawing2D; using Fx3uMonitor.Automation; namespace Fx3uMonitor; /// <summary> /// 官方 SFC 動作流程圖即時反白視窗： /// 完整呈現「工作模式動作流程 (1~13, 4'..."
+- File: Fx3uMonitor.Tests\DigitalTwinServerTests.cs
+  Symbols: [DigitalTwinServerTests]
+  Preview: "using System.Net; using System.Net.Sockets; using System.Net.WebSockets; using System.Text; using System.Text.Json; using Fx3uMonitor.Automation; usin..."
+- File: Fx3uMonitor.Tests\Fx3uProtocolTests.cs
+  Symbols: [ReadCommands_ShouldMatchSpecificationExactly, Fx3uProtocolTests]
+  Preview: "using Fx3uMonitor.Plc; namespace Fx3uMonitor.Tests; public class Fx3uProtocolTests {   [Fact]   public void ReadCommands_ShouldMatchSpecificationExact..."
+- File: Fx3uMonitor.Tests\Mech03ControllerTests.cs
+  Symbols: [CreateOriginInputs, Mech03ControllerTests]
+  Preview: "using Fx3uMonitor.Automation; namespace Fx3uMonitor.Tests; public class Mech03ControllerTests {   private static bool[] CreateOriginInputs()   {     b..."
+- File: md\development_log.md
+  Preview: "# 開發過程紀錄 (Development Log) - **日期**：2026-12-10 - **專案名稱**：三菱 PLC FX3U 機台監控系統 (`Fx3uMonitor`) - **需求來源**：[Step1.機丙機台監控_FX3U.txt](../需求/Step1.機丙機台監控_FX3..."
+- File: md\implementation_plan.md
+  Preview: "# 三菱 PLC FX3U 機台監控介面 — 實作計畫 (Implementation Plan) ## 目標說明 (Goal Description) 使用 **C# (.NET 10 / Windows Forms / Visual Studio 2026)** 建立連接真實 **三菱 PLC ..."
+- File: md\step2_spec.md
+  Preview: "# Step 2 規格與設計決策 — 機丙第三題自動控制流程 依據 [Step2.機丙_第三題_動作流程.txt](../需求/Step2.機丙_第三題_動作流程.txt) 與三輪 `/grill-me` 訪談共識整理。 ## 1. 系統定位 - **C# 作為主控制器**：週期讀取 PLC `X0..."
+- File: md\step3_3d_twin.md
+  Preview: "# Step 3：3D 數位孿生系統（機電整合丙級第三題） 本文件說明 **Step 3：機電整合丙級第三題（方形料件方向判別與排列機構）3D 數位孿生系統** 的整體架構、前後端 JSON 通訊協定、3D 機構模型與雙模式操作方式。 --- ## 1. 系統架構概覽 系統採 **「C# WinFo..."
+- File: md\walkthrough.md
+  Preview: "# 三菱 PLC FX3U 機台監控與機丙第三題自動控制系統 — 完工導覽 (Walkthrough) ## 完成項目總覽 已使用 **C# (.NET 10 / Windows Forms / Visual Studio 2026)** 完成 **Step 1（FX3U 序列埠監控）** 與 **..."
+- File: 需求\Step1.機丙機台監控_FX3U.txt
+  Preview: "增加功能。 建立一個介面，連接真實PLC: 三菱PLC FX3U。 使用C#，visual studio 2026。 1. 輸出功能。16個按鈕，分別對應到Y0~Y7和Y10~Y17。透過按鈕可以強制Y接點的ON/OFF。  - 畫面上會記錄目前讀取到的 Y 狀態，如果目前讀取到 Y0 是 OFF，..."
+- File: 需求\Step2.機丙_第三題_動作流程.txt
+  Preview: " 旋轉缸轉至 0° 排料位置，並啟動輔助定位機構。 方式是Y3和Y4同時啟動。Y2並無功能。   /****************************************************************************************************..."
+- File: 需求\Step3.機丙_第三題_3D_three.js.txt
+  Preview: "將現有的 C# WinForms 三菱 FX3U 監控與機電整合丙級專案，擴充支援「3D 數位孿生（虛實同動）」。 使用three.js建構機電整合丙級的3D，可以與實體同動，也可以單純模擬。"
+- File: cad\freecad\build_mech03_cad.py
+  Preview: "# -*- coding: utf-8 -*- r''' 機電整合丙級第三題（方形料件方向判別與排列機構）FreeCAD 高擬真 3D 實體建模與匯出腳本 完全依據 `需求/3D參考` 實體照片與機構圖重繪： 1. 鋁擠型 T 槽基板 + 黑色電木主底板 + 端子台 + 左側氣源調理組(FRL)與電..."
+- File: Fx3uMonitor\Automation\Mech03Controller.cs
+  Symbols: [Mech03Controller]
+  Preview: "using Fx3uMonitor.Plc; namespace Fx3uMonitor.Automation; /// <summary> /// 機電整合丙級第三題官方 SFC 狀態機控制器（步序 1~13、4'、# 暫停點與 22~25）。 /// 純邏輯類別，便於自動化單元測試與實體 PLC..."
+- File: Fx3uMonitor\Automation\Mech03IoMap.cs
+  Symbols: [Mech03IoMap]
+  Preview: "namespace Fx3uMonitor.Automation; /// <summary> /// 機電整合丙級第三題（方形料件方向判別與排列機構）I/O 點位索引對照表。 /// 陣列索引 0~7 對應 PLC 0~7，索引 8~15 對應 PLC 10~17（八進位）。 /// </summ..."
+- File: Fx3uMonitor\Automation\Mech03Types.cs
+  Preview: "namespace Fx3uMonitor.Automation; /// <summary> /// 控制面板訊號來源。 /// </summary> public enum ControlSourceMode {   HardwarePanel,   SoftwarePanel } /// <s..."
+- File: Fx3uMonitor\Controls\IndicatorLamp.cs
+  Symbols: [IndicatorLamp]
+  Preview: "using System.ComponentModel; using System.Drawing.Drawing2D; namespace Fx3uMonitor.Controls; /// <summary> /// 工業風圓形狀態指示燈元件（預設 ON 亮綠燈、OFF 熄滅，亦可指定紅/黃/綠..."
+- File: Fx3uMonitor\DigitalTwin\DigitalTwinServer.cs
+  Preview: "using System.Collections.Concurrent; using System.Net; using System.Net.WebSockets; using System.Security.Cryptography.X509Certificates; using System...."
+- File: Fx3uMonitor\DigitalTwin\DigitalTwinStateDto.cs
+  Preview: "using System.Text.Json; using System.Text.Json.Serialization; using Fx3uMonitor.Automation; using Fx3uMonitor.Plc; namespace Fx3uMonitor.DigitalTwin; ..."
+- File: Fx3uMonitor\DigitalTwin\SelfSignedCertificateFactory.cs
+  Preview: "using System.Net; using System.Net.NetworkInformation; using System.Net.Sockets; using System.Security.Cryptography; using System.Security.Cryptograph..."
+- File: Fx3uMonitor\Plc\Fx3uProtocol.cs
+  Symbols: [Fx3uProtocol]
+  Preview: "using System.Text; namespace Fx3uMonitor.Plc; /// <summary> /// 三菱 PLC FX3U 程式口通訊協定編解碼與封包工具。 /// </summary> public static class Fx3uProtocol {   publi..."
+- File: Fx3uMonitor\Plc\Fx3uSerialClient.cs
+  Symbols: [Fx3uSerialClient]
+  Preview: "using System.IO.Ports; namespace Fx3uMonitor.Plc; /// <summary> /// 獨立的三菱 PLC FX3U Serial Port 通訊類別。 /// 通訊參數固定為：9600 bps / 7 Data Bits / Even Parity ..."
+- File: Fx3uMonitor\Plc\Fx3uSimulatorClient.cs
+  Symbols: [Fx3uSimulatorClient]
+  Preview: "using System.Diagnostics; using Fx3uMonitor.Automation; namespace Fx3uMonitor.Plc; /// <summary> /// 內建三菱 PLC FX3U 模擬器，方便在無實體 PLC 時測試 UI 燈號、強制按鈕與封包格式。..."
+- File: Fx3uMonitor\Plc\IFx3uPlcClient.cs
+  Symbols: [IFx3uPlcClient]
+  Preview: "namespace Fx3uMonitor.Plc; /// <summary> /// 三菱 PLC FX3U 通訊客戶端抽象介面（供實體 SerialPort 與模擬器共用）。 /// </summary> public interface IFx3uPlcClient : IDisposabl..."
+- File: Fx3uMonitor\Web3D\app.js
+  Preview: "/** * 機電整合丙級第三題 3D 數位孿生 — 主控邏輯 (虛實同動 + 單純模擬) */ import { Mech03Scene } from './mech03_scene.js'; // ===== I/O 索引常數（與 C# Mech03IoMap.cs 完全一致）===== cons..."
+- File: Fx3uMonitor\Web3D\mech03_scene.js
+  Preview: "/** * 機電整合丙級第三題（方形料件方向判別與排列機構）3D 場景模組 * 使用 Three.js (ES Module) 建構真實感工業風 3D 數位孿生機台。 */ import * as THREE from 'three'; import { OrbitControls } from '..."
+- File: Fx3uMonitor\Web3D\models\manifest.json
+  Preview: "{  'generator': 'FreeCAD 26.3 (Real Reference Rebuild)',  'cadUnits': 'mm',  'threeJsScale': 0.01,  'threeJsRotationXRad': -1.5707963267948966,  'camC..."
+- File: cad\freecad\output\epson_rc70\Epson_RC70_Import_Guide.md
+  Preview: "# Epson RC+ 7.0 3D 實體匯入指南（機電整合丙級第三題） 本資料夾內所有 3D CAD 檔案皆由 **FreeCAD 26.3** 依統一工程單位（**mm**、**Z-up 右手座標系**）參數化建模並自動匯出，可直接匯入 **Epson RC+ 7.0 Simulator (3D..."

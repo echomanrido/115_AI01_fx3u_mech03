@@ -1509,6 +1509,23 @@ function bootstrap() {
     });
   }
 
+  // FreeCAD 3D 實體 (STL) 切換
+  const btnToggleCad = document.getElementById('btn-toggle-cad');
+  if (btnToggleCad) {
+    btnToggleCad.addEventListener('click', async () => {
+      const next = !scene.cadMode;
+      btnToggleCad.disabled = true;
+      try {
+        const active = await scene.setCadModelMode(next);
+        btnToggleCad.classList.toggle('active', active);
+      } catch (err) {
+        alert(`載入 FreeCAD 3D 實體失敗：${err?.message || err}\n請確認透過 Web Server (http/https) 開啟頁面。`);
+      } finally {
+        btnToggleCad.disabled = false;
+      }
+    });
+  }
+
   // 左右面板收合
   const setupCollapse = (btnId, panelId) => {
     const btn = document.getElementById(btnId);

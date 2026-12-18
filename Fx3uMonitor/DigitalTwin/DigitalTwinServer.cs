@@ -862,6 +862,9 @@ public sealed class DigitalTwinServer : IDisposable
             ".png" => "image/png",
             ".jpg" or ".jpeg" => "image/jpeg",
             ".ico" => "image/x-icon",
+            ".stl" => "model/stl",
+            ".step" or ".stp" => "application/step",
+            ".glb" => "model/gltf-binary",
             _ => "application/octet-stream"
         };
     }

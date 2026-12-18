@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 
 // 關鍵物理座標常數（單位：1 ≈ 10cm）
 // 真實工件比例：寬(Z) : 長(X) = 0.60 : 1.05 (1 : 1.75)，扁平厚度 0.30
@@ -60,6 +61,12 @@ export class Mech03Scene {
     this._buildFixtureAndChute();
     this._buildLiftAndRotaryModule();
     this._buildSignalTower();
+
+    // FreeCAD CAD 3D 實體層狀態
+    this.cadMode = false;
+    this.cadLoaded = false;
+    this._cadMeshes = [];
+    this._proceduralActuatorMeshes = [];
 
     this._handleResize = this._onResize.bind(this);
     window.addEventListener('resize', this._handleResize);
@@ -1125,6 +1132,9 @@ export class Mech03Scene {
     if (state.motorSpinning) {
       this.camSpinAngle += dt * 7.5;
       this.camPivot.rotation.z = this.camSpinAngle;
+      if (this.cadCamPivot) {
+        this.cadCamPivot.rotation.z = this.camSpinAngle;
+      }
     }
 
     // 迴轉缸 B（俯視順時針為 +90°，對應 Three.js rotation.y 負值）
@@ -1242,5 +1252,117 @@ export class Mech03Scene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+  }
+
+  /**
+   * 切換是否以 FreeCAD 匯出的 3D CAD 實體 (STL) 渲染機台機構（同樣支援虛實同動）。
+   */
+  async setCadModelMode(enabled) {
+    if (enabled && !this.cadLoaded) {
+      await this._loadFreeCadModels();
+    }
+
+    this.cadMode = !!enabled && this.cadLoaded;
+
+    for (const mesh of this._cadMeshes) {
+      mesh.visible = this.cadMode;
+    }
+    for (const mesh of this._proceduralActuatorMeshes) {
+      mesh.visible = !this.cadMode;
+    }
+
+    return this.cadMode;
+  }
+
+  async _loadFreeCadModels() {
+    const loader = new STLLoader();
+    const loadStl = (url) =>
+      new Promise((resolve, reject) => {
+        loader.load(
+          url,
+          (geo) => {
+            // FreeCAD (mm, Z-up) -> Three.js (1 unit = 100mm, Y-up)
+            geo.rotateX(-Math.PI / 2);
+            geo.scale(0.01, 0.01, 0.01);
+            geo.computeVertexNormals();
+            resolve(geo);
+          },
+          undefined,
+          reject
+        );
+      });
+
+    // 記錄原本程式幾何的可動機構 Mesh（保留吸盤掛載點、感測器 LED、燈塔與動態工件）
+    const collectProceduralMeshes = (group) => {
+      for (const child of group.children) {
+        if (child === this.rotaryGroup || child === this.suctionAttachPoint) continue;
+        if (child.isMesh && !child.userData?.isCadMesh) {
+          this._proceduralActuatorMeshes.push(child);
+        }
+      }
+    };
+    collectProceduralMeshes(this.pusherRodGroup);
+    collectProceduralMeshes(this.liftGroup);
+    collectProceduralMeshes(this.rotaryGroup);
+
+    const [
+      baseAluGeo,
+      baseBlackGeo,
+      chuteSsGeo,
+      camBlueGeo,
+      pusherGeo,
+      liftRedGeo,
+      rotaryCylGeo,
+      rotaryHeadRedGeo,
+      suctionBlackGeo,
+    ] = await Promise.all([
+      loadStl('models/base_aluminum.stl'),
+      loadStl('models/base_black.stl'),
+      loadStl('models/chute_stainless.stl'),
+      loadStl('models/cam_blue.stl'),
+      loadStl('models/pusher_rod.stl'),
+      loadStl('models/lift_bridge_red.stl'),
+      loadStl('models/rotary_cyl_silver.stl'),
+      loadStl('models/rotary_head_red.stl'),
+      loadStl('models/suction_cups_black.stl'),
+    ]);
+
+    const makeCadMesh = (geo, mat) => {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.isCadMesh = true;
+      mesh.visible = false;
+      this._cadMeshes.push(mesh);
+      return mesh;
+    };
+
+    const matAlu = new THREE.MeshStandardMaterial({ color: 0xd8e0ea, metalness: 0.78, roughness: 0.28 });
+    const matBlack = new THREE.MeshStandardMaterial({ color: 0x1e242d, metalness: 0.25, roughness: 0.58 });
+    const matStainless = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.90, roughness: 0.18 });
+    const matBlueCam = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.35, roughness: 0.36 });
+    const matRedAnodized = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.65, roughness: 0.28 });
+    const matChrome = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.88, roughness: 0.20 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.10, roughness: 0.78 });
+
+    // 1. 固定底座、黑電木與端子台、不鏽鋼出料斜坡
+    this.scene.add(makeCadMesh(baseAluGeo, matAlu));
+    this.scene.add(makeCadMesh(baseBlackGeo, matBlack));
+    this.scene.add(makeCadMesh(chuteSsGeo, matStainless));
+
+    // 2. 藍色大偏心凸輪（跟隨馬達 Y7 旋轉）
+    this.cadCamPivot = new THREE.Group();
+    this.cadCamPivot.position.set(1.62, 1.52, 0.0);
+    this.cadCamPivot.add(makeCadMesh(camBlueGeo, matBlueCam));
+    this.scene.add(this.cadCamPivot);
+
+    // 3. 可動機構：推料缸 A、紅色升降橋 D、銀色水平迴轉缸 B、紅色階梯雙吸盤與黑吸盤 C
+    this.pusherRodGroup.add(makeCadMesh(pusherGeo, matChrome));
+    this.liftGroup.add(makeCadMesh(liftRedGeo, matRedAnodized));
+    this.liftGroup.add(makeCadMesh(rotaryCylGeo, matAlu));
+    this.rotaryGroup.add(makeCadMesh(rotaryHeadRedGeo, matRedAnodized));
+    this.rotaryGroup.add(makeCadMesh(suctionBlackGeo, matRubber));
+
+    this.cadLoaded = true;
   }
 }
