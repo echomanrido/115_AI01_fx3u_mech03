@@ -161,6 +161,12 @@ public partial class MainForm : Form
         _visionFeedMaterial = material;
         _visionFeedNotchSide = notchSide;
 
+        // 同步將真實凹槽方向排入模擬 PLC 佇列，確保推料感測 s1 (k=2 左 / k=1 右) 與 Epson 夾放方向完全一致
+        if (_plcClient is Fx3uSimulatorClient simPlc)
+        {
+            simPlc.EnqueueWorkpieceDirection(notchSide);
+        }
+
         string matText = material == "plastic" ? "黃色塑膠" : "銀色金屬";
         string notchText = notchSide == "right" ? "凹槽朝右" : "凹槽朝左";
         lblEpsonLastFed.Text = $"專案位置：C:\\EpsonRC70\\projects\\MechatronicsC3_C4\\MechatronicsC3_C4.sprj｜最近入料：#{_visionFeedSeq} {matText}（{notchText}）[{token}]";
@@ -1103,6 +1109,11 @@ public partial class MainForm : Form
             _visionFeedNotchSide = string.Equals(cmd.NotchSide, "right", StringComparison.OrdinalIgnoreCase)
                 ? "right"
                 : "left";
+
+            if (_plcClient is Fx3uSimulatorClient simPlc)
+            {
+                simPlc.EnqueueWorkpieceDirection(_visionFeedNotchSide);
+            }
 
             string matText = _visionFeedMaterial == "plastic" ? "黃色塑膠" : "銀色金屬";
             string notchText = _visionFeedNotchSide == "right" ? "右" : "左";

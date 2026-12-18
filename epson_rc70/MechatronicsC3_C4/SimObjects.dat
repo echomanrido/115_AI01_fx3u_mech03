@@ -1,6 +1,6 @@
-ENVT0100,LM:2026/12/18 16:10:59:366,DS:0000014088,CS:31304,MA:A0-AD-9F-AF-0A-B9,EI:           
+ENVT0100,LM:2026/12/18 17:38:09:975,DS:0000022821,CS:07235,MA:A0-AD-9F-AF-0A-B9,EI:           
 sVersion="7.4.0"
-nNumberOfObjects=29
+nNumberOfObjects=56
 Object1 {
 	nObjectID=1
 	nObjectType=0
@@ -129,7 +129,7 @@ Object10 {
 	sName="MC3_AluWorkbench"
 	Position {
 		rX=-45
-		rY=370
+		rY=420
 		rZ=10
 	}
 	HalfSize {
@@ -164,7 +164,7 @@ Object11 {
 	sName="MC3_BlackBakelite"
 	Position {
 		rX=30
-		rY=388
+		rY=438
 		rZ=66
 	}
 	HalfSize {
@@ -199,7 +199,7 @@ Object12 {
 	sName="MC3_TerminalBlock"
 	Position {
 		rX=118
-		rY=458
+		rY=508
 		rZ=83
 	}
 	HalfSize {
@@ -234,7 +234,7 @@ Object13 {
 	sName="MC3_MagWallLeft"
 	Position {
 		rX=62.5
-		rY=303
+		rY=353
 		rZ=126
 	}
 	HalfSize {
@@ -269,7 +269,7 @@ Object14 {
 	sName="MC3_MagWallRight"
 	Position {
 		rX=-62.5
-		rY=303
+		rY=353
 		rZ=126
 	}
 	HalfSize {
@@ -304,7 +304,7 @@ Object15 {
 	sName="MC3_MagWallBack"
 	Position {
 		rX=0
-		rY=265
+		rY=315
 		rZ=144
 	}
 	HalfSize {
@@ -339,7 +339,7 @@ Object16 {
 	sName="MC3_GuideLeft"
 	Position {
 		rX=64.5
-		rY=430
+		rY=480
 		rZ=85
 	}
 	HalfSize {
@@ -374,7 +374,7 @@ Object17 {
 	sName="MC3_GuideRight"
 	Position {
 		rX=-64.5
-		rY=430
+		rY=480
 		rZ=85
 	}
 	HalfSize {
@@ -409,7 +409,7 @@ Object18 {
 	sName="MC3_ChuteStainless"
 	Position {
 		rX=0
-		rY=635
+		rY=685
 		rZ=46
 	}
 	HalfSize {
@@ -444,7 +444,7 @@ Object19 {
 	sName="MC3_GuideRodFront"
 	Position {
 		rX=-210
-		rY=525
+		rY=575
 		rZ=212
 	}
 	rRadius=11
@@ -476,7 +476,7 @@ Object20 {
 	sName="MC3_GuideRodBack"
 	Position {
 		rX=-210
-		rY=435
+		rY=485
 		rZ=212
 	}
 	rRadius=11
@@ -508,7 +508,7 @@ Object21 {
 	sName="MC3_LiftTopPlate"
 	Position {
 		rX=-210
-		rY=480
+		rY=530
 		rZ=376
 	}
 	HalfSize {
@@ -543,7 +543,7 @@ Object22 {
 	sName="MC3_EccentricCamBlue"
 	Position {
 		rX=-162
-		rY=498
+		rY=548
 		rZ=222
 	}
 	rRadius=44
@@ -575,7 +575,7 @@ Object23 {
 	sName="MC3_LiftBridgeRed"
 	Position {
 		rX=-118
-		rY=480
+		rY=530
 		rZ=282
 	}
 	HalfSize {
@@ -610,7 +610,7 @@ Object24 {
 	sName="MC3_RotaryCylSilver"
 	Position {
 		rX=0
-		rY=480
+		rY=530
 		rZ=316
 	}
 	HalfSize {
@@ -645,7 +645,7 @@ Object25 {
 	sName="MC3_RotaryStepArmRed"
 	Position {
 		rX=0
-		rY=480
+		rY=530
 		rZ=238
 	}
 	HalfSize {
@@ -680,7 +680,7 @@ Object26 {
 	sName="MC3_SuctionCup1"
 	Position {
 		rX=0
-		rY=504
+		rY=554
 		rZ=216
 	}
 	rRadius=12
@@ -712,7 +712,7 @@ Object27 {
 	sName="MC3_SuctionCup2"
 	Position {
 		rX=0
-		rY=456
+		rY=506
 		rZ=210
 	}
 	rRadius=12
@@ -744,7 +744,7 @@ Object28 {
 	sName="MC3_TowerPole"
 	Position {
 		rX=-290
-		rY=260
+		rY=310
 		rZ=154
 	}
 	rRadius=7
@@ -776,7 +776,7 @@ Object29 {
 	sName="MC3_TowerGreen"
 	Position {
 		rX=-290
-		rY=260
+		rY=310
 		rZ=264
 	}
 	rRadius=18
@@ -808,7 +808,7 @@ Object30 {
 	sName="MC3_TowerYellow"
 	Position {
 		rX=-290
-		rY=260
+		rY=310
 		rZ=290
 	}
 	rRadius=18
@@ -840,7 +840,7 @@ Object31 {
 	sName="MC3_TowerRed"
 	Position {
 		rX=-290
-		rY=260
+		rY=310
 		rZ=316
 	}
 	rRadius=18
@@ -873,12 +873,12 @@ Object32 {
 	Position {
 		rX=320
 		rY=120
-		rZ=15
+		rZ=55
 	}
 	HalfSize {
-		rX=65
-		rY=130
-		rZ=15
+		rX=72
+		rY=135
+		rZ=55
 	}
 	Rotation {
 		rX=0
@@ -904,15 +904,15 @@ Object33 {
 	nObjectType=2
 	sObjectTypeName="Box"
 	nParentID=9
-	sName="WP1_Yellow_Left"
+	sName="WP1_YL_Body"
 	Position {
 		rX=320
 		rY=210
-		rZ=45
+		rZ=125
 	}
 	HalfSize {
 		rX=52.5
-		rY=30
+		rY=26
 		rZ=15
 	}
 	Rotation {
@@ -939,15 +939,82 @@ Object34 {
 	nObjectType=2
 	sObjectTypeName="Box"
 	nParentID=9
-	sName="WP2_Yellow_Right"
+	sName="WP1_YL_Notch"
+	Position {
+		rX=344
+		rY=210
+		rZ=134
+	}
+	HalfSize {
+		rX=22
+		rY=20
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff14181f"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object35 {
+	nObjectID=35
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="WP1_YL_Hole"
+	Position {
+		rX=294
+		rY=210
+		rZ=140.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object36 {
+	nObjectID=36
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP2_YR_Body"
 	Position {
 		rX=320
 		rY=150
-		rZ=45
+		rZ=125
 	}
 	HalfSize {
 		rX=52.5
-		rY=30
+		rY=26
 		rZ=15
 	}
 	Rotation {
@@ -969,28 +1036,28 @@ Object34 {
 		sColor="ffa80000"
 	}
 }
-Object35 {
-	nObjectID=35
+Object37 {
+	nObjectID=37
 	nObjectType=2
 	sObjectTypeName="Box"
 	nParentID=9
-	sName="WP3_Silver_Left"
+	sName="WP2_YR_Notch"
 	Position {
-		rX=320
-		rY=90
-		rZ=45
+		rX=296
+		rY=150
+		rZ=134
 	}
 	HalfSize {
-		rX=52.5
-		rY=30
-		rZ=15
+		rX=22
+		rY=20
+		rZ=8
 	}
 	Rotation {
 		rX=0
 		rY=0
 		rZ=0
 	}
-	sColor="ffcbd5e1"
+	sColor="ff14181f"
 	bVisible=True
 	bShowLabel=False
 	bShowOrigin=False
@@ -1004,20 +1071,52 @@ Object35 {
 		sColor="ffa80000"
 	}
 }
-Object36 {
-	nObjectID=36
+Object38 {
+	nObjectID=38
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="WP2_YR_Hole"
+	Position {
+		rX=346
+		rY=150
+		rZ=140.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object39 {
+	nObjectID=39
 	nObjectType=2
 	sObjectTypeName="Box"
 	nParentID=9
-	sName="WP4_Silver_Right"
+	sName="WP3_SL_Body"
 	Position {
 		rX=320
-		rY=30
-		rZ=45
+		rY=90
+		rZ=125
 	}
 	HalfSize {
 		rX=52.5
-		rY=30
+		rY=26
 		rZ=15
 	}
 	Rotation {
@@ -1025,8 +1124,585 @@ Object36 {
 		rY=0
 		rZ=0
 	}
-	sColor="ffcbd5e1"
+	sColor="ffd0d8e2"
 	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object40 {
+	nObjectID=40
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP3_SL_Notch"
+	Position {
+		rX=344
+		rY=90
+		rZ=134
+	}
+	HalfSize {
+		rX=22
+		rY=20
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff14181f"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object41 {
+	nObjectID=41
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="WP3_SL_Hole"
+	Position {
+		rX=294
+		rY=90
+		rZ=140.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object42 {
+	nObjectID=42
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP4_SR_Body"
+	Position {
+		rX=320
+		rY=30
+		rZ=125
+	}
+	HalfSize {
+		rX=52.5
+		rY=26
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd0d8e2"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object43 {
+	nObjectID=43
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="WP4_SR_Notch"
+	Position {
+		rX=296
+		rY=30
+		rZ=134
+	}
+	HalfSize {
+		rX=22
+		rY=20
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff14181f"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object44 {
+	nObjectID=44
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="WP4_SR_Hole"
+	Position {
+		rX=346
+		rY=30
+		rZ=140.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object45 {
+	nObjectID=45
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_YL_Body"
+	Position {
+		rX=0
+		rY=355
+		rZ=87
+	}
+	HalfSize {
+		rX=52.5
+		rY=26
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fffacc15"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object46 {
+	nObjectID=46
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_YL_Notch"
+	Position {
+		rX=24
+		rY=355
+		rZ=96
+	}
+	HalfSize {
+		rX=22
+		rY=20
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff14181f"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object47 {
+	nObjectID=47
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Mag_YL_Hole"
+	Position {
+		rX=-26
+		rY=355
+		rZ=102.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object48 {
+	nObjectID=48
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_YR_Body"
+	Position {
+		rX=0
+		rY=355
+		rZ=87
+	}
+	HalfSize {
+		rX=52.5
+		rY=26
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fffacc15"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object49 {
+	nObjectID=49
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_YR_Notch"
+	Position {
+		rX=-24
+		rY=355
+		rZ=96
+	}
+	HalfSize {
+		rX=22
+		rY=20
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff14181f"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object50 {
+	nObjectID=50
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Mag_YR_Hole"
+	Position {
+		rX=26
+		rY=355
+		rZ=102.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object51 {
+	nObjectID=51
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_SL_Body"
+	Position {
+		rX=0
+		rY=355
+		rZ=87
+	}
+	HalfSize {
+		rX=52.5
+		rY=26
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd0d8e2"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object52 {
+	nObjectID=52
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_SL_Notch"
+	Position {
+		rX=24
+		rY=355
+		rZ=96
+	}
+	HalfSize {
+		rX=22
+		rY=20
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff14181f"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object53 {
+	nObjectID=53
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Mag_SL_Hole"
+	Position {
+		rX=-26
+		rY=355
+		rZ=102.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object54 {
+	nObjectID=54
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_SR_Body"
+	Position {
+		rX=0
+		rY=355
+		rZ=87
+	}
+	HalfSize {
+		rX=52.5
+		rY=26
+		rZ=15
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffd0d8e2"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object55 {
+	nObjectID=55
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Mag_SR_Notch"
+	Position {
+		rX=-24
+		rY=355
+		rZ=96
+	}
+	HalfSize {
+		rX=22
+		rY=20
+		rZ=8
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff14181f"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object56 {
+	nObjectID=56
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Mag_SR_Hole"
+	Position {
+		rX=26
+		rY=355
+		rZ=102.5
+	}
+	rRadius=5.5
+	rHeight=2
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=False
 	bShowLabel=False
 	bShowOrigin=False
 	Collision {

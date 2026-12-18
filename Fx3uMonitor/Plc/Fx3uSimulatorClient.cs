@@ -27,6 +27,7 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
     private bool _pusherExtending;
     private long _pusherStartMs;
     private int _pusherPartK = 2;          // 本件料件方向：2=凹槽在左、1=凹槽在右（交替）
+    private readonly Queue<int> _queuedPartK = new();
     private long _pusherRetractDueMs = -1;
 
     private int _rotaryCommand = 0;        // 0 / +1 / -1
@@ -53,6 +54,30 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
     }
 
     private int ScaledMs(int baseMs) => Math.Max(40, (int)Math.Round(baseMs / _simulationSpeed));
+
+    /// <summary>
+    /// 外部（Epson RC+ 7.0 或視覺辨識）投入工件至入料倉時，排入對應的真實凹槽方向：
+    /// notchSide == "left" -> k = 2（凹槽在左，轉 -90°）；notchSide == "right" -> k = 1（凹槽在右，轉 +90°）。
+    /// </summary>
+    public void EnqueueWorkpieceDirection(string notchSide)
+    {
+        int k = string.Equals(notchSide, "right", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+        lock (_sync)
+        {
+            _queuedPartK.Enqueue(k);
+        }
+    }
+
+    /// <summary>
+    /// 清空已排隊的外部入料方向佇列。
+    /// </summary>
+    public void ClearQueuedWorkpieces()
+    {
+        lock (_sync)
+        {
+            _queuedPartK.Clear();
+        }
+    }
 
     public Fx3uSimulatorClient(bool enablePhysicsSimulation = false)
     {
@@ -223,6 +248,10 @@ public sealed class Fx3uSimulatorClient : IFx3uPlcClient
             case Mech03IoMap.Y0_PusherExtend_A:
                 if (on)
                 {
+                    if (_queuedPartK.Count > 0)
+                    {
+                        _pusherPartK = _queuedPartK.Dequeue();
+                    }
                     _pusherExtending = true;
                     _pusherStartMs = now;
                     _pusherRetractDueMs = -1;

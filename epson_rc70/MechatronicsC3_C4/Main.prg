@@ -41,16 +41,16 @@ Function main
 
 				Select cmd$
 					Case "YELLOW_LEFT"
-						Call PickAndPlace(1)
+						Call PickAndPlace(2)
 						Print #201, "DONE:YELLOW_LEFT"
 					Case "YELLOW_RIGHT"
-						Call PickAndPlace(2)
+						Call PickAndPlace(1)
 						Print #201, "DONE:YELLOW_RIGHT"
 					Case "SILVER_LEFT"
-						Call PickAndPlace(3)
+						Call PickAndPlace(4)
 						Print #201, "DONE:SILVER_LEFT"
 					Case "SILVER_RIGHT"
-						Call PickAndPlace(4)
+						Call PickAndPlace(3)
 						Print #201, "DONE:SILVER_RIGHT"
 					Case "ALL"
 						For i = 1 To 4
@@ -102,22 +102,22 @@ Fend
 
 Function main2
 	Call InitRobot
-	Call PickAndPlace(1)
+	Call PickAndPlace(2)
 Fend
 
 Function main3
 	Call InitRobot
-	Call PickAndPlace(2)
+	Call PickAndPlace(1)
 Fend
 
 Function main4
 	Call InitRobot
-	Call PickAndPlace(3)
+	Call PickAndPlace(4)
 Fend
 
 Function main5
 	Call InitRobot
-	Call PickAndPlace(4)
+	Call PickAndPlace(3)
 Fend
 
 Function main6
@@ -136,22 +136,97 @@ Function InitRobot
 	Accel 60, 60
 	SpeedS 500
 	AccelS 2000, 2000
-	TLSet 1, XY(0, 0, 80, 0, 0, 0)
-	Tool 1
+	Tool 0
 	MemOff 0
 	MemOff 1
 	g_RobotState = 0
 
-	' C4 Points: P0=Home, P1~P4=SupplyTray, P10/P11=Left, P12/P13=Right
-	P0  = XY(180, 220, 340,  90, 0, 180)
-	P1  = XY(320, 210,  60,  90, 0, 180)
-	P2  = XY(320, 150,  60,  90, 0, 180)
-	P3  = XY(320,  90,  60,  90, 0, 180)
-	P4  = XY(320,  30,  60,  90, 0, 180)
-	P10 = XY(  0, 305, 195,  90, 0, 180)
-	P11 = XY(  0, 305, 295,  90, 0, 180)
-	P12 = XY(  0, 305, 195, -90, 0, 180)
-	P13 = XY(  0, 305, 295, -90, 0, 180)
+	' C4 Points: P0=Home, P1~P4=SupplyTray (YL/YR/SL/SR), P10/P11=Left, P12/P13=Right
+	P0  = XY(200, 260, 340,  90, 0, 180)
+	P1  = XY(320, 210, 140,  90, 0, 180)
+	P2  = XY(320, 150, 140,  90, 0, 180)
+	P3  = XY(320,  90, 140,  90, 0, 180)
+	P4  = XY(320,  30, 140,  90, 0, 180)
+	P10 = XY(  0, 355, 220,  90, 0, 180)
+	P11 = XY(  0, 355, 310,  90, 0, 180)
+	P12 = XY(  0, 355, 220, -90, 0, 180)
+	P13 = XY(  0, 355, 310, -90, 0, 180)
+
+	Call ResetSimWorkpieces
+Fend
+
+Function ResetSimWorkpieces
+	SimSet WP1_YL_Body.Visible, True
+	SimSet WP1_YL_Notch.Visible, True
+	SimSet WP1_YL_Hole.Visible, True
+	SimSet WP2_YR_Body.Visible, True
+	SimSet WP2_YR_Notch.Visible, True
+	SimSet WP2_YR_Hole.Visible, True
+	SimSet WP3_SL_Body.Visible, True
+	SimSet WP3_SL_Notch.Visible, True
+	SimSet WP3_SL_Hole.Visible, True
+	SimSet WP4_SR_Body.Visible, True
+	SimSet WP4_SR_Notch.Visible, True
+	SimSet WP4_SR_Hole.Visible, True
+	Call HideAllMagWorkpieces
+Fend
+
+Function HideAllMagWorkpieces
+	SimSet Mag_YL_Body.Visible, False
+	SimSet Mag_YL_Notch.Visible, False
+	SimSet Mag_YL_Hole.Visible, False
+	SimSet Mag_YR_Body.Visible, False
+	SimSet Mag_YR_Notch.Visible, False
+	SimSet Mag_YR_Hole.Visible, False
+	SimSet Mag_SL_Body.Visible, False
+	SimSet Mag_SL_Notch.Visible, False
+	SimSet Mag_SL_Hole.Visible, False
+	SimSet Mag_SR_Body.Visible, False
+	SimSet Mag_SR_Notch.Visible, False
+	SimSet Mag_SR_Hole.Visible, False
+Fend
+
+Function SetTrayWorkpieceVisible(workType As Integer, showIt As Boolean)
+	Select workType
+		Case 1
+			SimSet WP1_YL_Body.Visible, showIt
+			SimSet WP1_YL_Notch.Visible, showIt
+			SimSet WP1_YL_Hole.Visible, showIt
+		Case 2
+			SimSet WP2_YR_Body.Visible, showIt
+			SimSet WP2_YR_Notch.Visible, showIt
+			SimSet WP2_YR_Hole.Visible, showIt
+		Case 3
+			SimSet WP3_SL_Body.Visible, showIt
+			SimSet WP3_SL_Notch.Visible, showIt
+			SimSet WP3_SL_Hole.Visible, showIt
+		Case 4
+			SimSet WP4_SR_Body.Visible, showIt
+			SimSet WP4_SR_Notch.Visible, showIt
+			SimSet WP4_SR_Hole.Visible, showIt
+	Send
+Fend
+
+Function ShowMagWorkpiece(workType As Integer)
+	Call HideAllMagWorkpieces
+	Select workType
+		Case 1
+			SimSet Mag_YL_Body.Visible, True
+			SimSet Mag_YL_Notch.Visible, True
+			SimSet Mag_YL_Hole.Visible, True
+		Case 2
+			SimSet Mag_YR_Body.Visible, True
+			SimSet Mag_YR_Notch.Visible, True
+			SimSet Mag_YR_Hole.Visible, True
+		Case 3
+			SimSet Mag_SL_Body.Visible, True
+			SimSet Mag_SL_Notch.Visible, True
+			SimSet Mag_SL_Hole.Visible, True
+		Case 4
+			SimSet Mag_SR_Body.Visible, True
+			SimSet Mag_SR_Notch.Visible, True
+			SimSet Mag_SR_Hole.Visible, True
+	Send
 Fend
 
 Function PickAndPlace(workType As Integer)
@@ -163,19 +238,19 @@ Function PickAndPlace(workType As Integer)
 
 	Select workType
 		Case 1
-			g_LastFedName$ = "YELLOW_LEFT"
+			g_LastFedName$ = "YELLOW_RIGHT"
 			placeIdx = 10
 			safeIdx = 11
 		Case 2
-			g_LastFedName$ = "YELLOW_RIGHT"
+			g_LastFedName$ = "YELLOW_LEFT"
 			placeIdx = 12
 			safeIdx = 13
 		Case 3
-			g_LastFedName$ = "SILVER_LEFT"
+			g_LastFedName$ = "SILVER_RIGHT"
 			placeIdx = 10
 			safeIdx = 11
 		Case 4
-			g_LastFedName$ = "SILVER_RIGHT"
+			g_LastFedName$ = "SILVER_LEFT"
 			placeIdx = 12
 			safeIdx = 13
 		Default
@@ -188,16 +263,18 @@ Function PickAndPlace(workType As Integer)
 	Print "C4 Picking: ", g_LastFedName$
 
 	Go P0
-	Go P(workType) -TLZ(90)
+	Go P(workType) -TLZ(80) LJM
 	Move P(workType)
 	MemOn 0
+	Call SetTrayWorkpieceVisible(workType, False)
 	Wait 0.35
 
 	g_RobotState = 2
-	Move P(workType) -TLZ(90)
-	Go P(safeIdx)
+	Move P(workType) -TLZ(80)
+	Go P(safeIdx) LJM
 	Move P(placeIdx)
 	MemOff 0
+	Call ShowMagWorkpiece(workType)
 	Wait 0.35
 
 	Move P(safeIdx)
@@ -205,6 +282,7 @@ Function PickAndPlace(workType As Integer)
 	Wait 0.3
 	MemOff 1
 	Go P0
+	Call SetTrayWorkpieceVisible(workType, True)
 
 	g_RobotState = 3
 	Print "C4 Placed to Mech03 Magazine: ", g_LastFedName$
