@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Fx3uMonitor.AnythingLlm;
 using Fx3uMonitor.Automation;
 using Fx3uMonitor.DigitalTwin;
 using Fx3uMonitor.Epson;
@@ -46,6 +47,9 @@ public partial class MainForm : Form
     // ===== Ollama RESTful API 客戶端 =====
     private readonly OllamaClient _ollamaClient = new();
 
+    // ===== AnythingLLM RESTful API 客戶端 =====
+    private readonly AnythingLlmClient _anythingLlmClient = new();
+
     public MainForm()
     {
         InitializeComponent();
@@ -54,6 +58,156 @@ public partial class MainForm : Form
         UpdateSoftPanelEnabledState();
         InitEpsonClientEvents();
         InitOllamaClientEvents();
+        InitAnythingLlmClientEvents();
+    }
+
+    private void InitAnythingLlmClientEvents()
+    {
+        _anythingLlmClient.LogEmitted += AppendLog;
+        cboAnyLlmWorkspace.SelectedIndexChanged += (_, _) =>
+        {
+            if (cboAnyLlmEndpoint.Text.Contains("/chat", StringComparison.OrdinalIgnoreCase))
+            {
+                cboAnyLlmEndpoint.Text = AnythingLlmDefaults.BuildChatEndpoint(cboAnyLlmWorkspace.Text);
+            }
+        };
+    }
+
+    private void BtnAnyLlmPresetAuth_Click(object? sender, EventArgs e)
+    {
+        cboAnyLlmMethod.SelectedItem = "GET";
+        cboAnyLlmEndpoint.Text = AnythingLlmDefaults.AuthEndpoint;
+        txtAnyLlmRequestBody.Text = string.Empty;
+    }
+
+    private void BtnAnyLlmPresetWorkspaces_Click(object? sender, EventArgs e)
+    {
+        cboAnyLlmMethod.SelectedItem = "GET";
+        cboAnyLlmEndpoint.Text = AnythingLlmDefaults.WorkspacesEndpoint;
+        txtAnyLlmRequestBody.Text = string.Empty;
+    }
+
+    private void BtnAnyLlmPresetChat_Click(object? sender, EventArgs e)
+    {
+        cboAnyLlmMethod.SelectedItem = "POST";
+        cboAnyLlmEndpoint.Text = AnythingLlmDefaults.BuildChatEndpoint(cboAnyLlmWorkspace.Text);
+        txtAnyLlmRequestBody.Text = AnythingLlmDefaults.ToPrettyJson(AnythingLlmDefaults.CreateSampleChatRequest());
+    }
+
+    private async void BtnAnyLlmSend_Click(object? sender, EventArgs e)
+    {
+        string baseUrl = txtAnyLlmBaseUrl.Text.Trim();
+        string apiKey = txtAnyLlmApiKey.Text.Trim();
+        string endpoint = cboAnyLlmEndpoint.Text.Trim();
+        string methodText = cboAnyLlmMethod.SelectedItem?.ToString() ?? "GET";
+        string body = txtAnyLlmRequestBody.Text;
+
+        try
+        {
+            _anythingLlmClient.Configure(baseUrl, apiKey);
+        }
+        catch (Exception ex)
+        {
+            lblAnyLlmStatus.Text = "狀態：位址錯誤";
+            lblAnyLlmStatus.ForeColor = Color.FromArgb(220, 38, 38);
+            txtAnyLlmSummary.Text = ex.Message;
+            return;
+        }
+
+        btnAnyLlmSend.Enabled = false;
+        lblAnyLlmStatus.Text = $"狀態：呼叫 {methodText} {endpoint} 中…";
+        lblAnyLlmStatus.ForeColor = Color.FromArgb(37, 99, 235);
+        txtAnyLlmSummary.Text = "等待 AnythingLLM 回應中…";
+        txtAnyLlmResponseRaw.Clear();
+
+        try
+        {
+            var httpMethod = new HttpMethod(methodText);
+            RestApiResult result = await _anythingLlmClient.SendRawAsync(httpMethod, endpoint, body);
+
+            txtAnyLlmResponseRaw.Text = string.IsNullOrWhiteSpace(result.FormattedBody)
+                ? (result.ErrorMessage ?? string.Empty)
+                : result.FormattedBody;
+
+            if (result.IsSuccess)
+            {
+                lblAnyLlmStatus.Text = $"狀態：HTTP {result.StatusCode} {result.ReasonPhrase}（{result.ElapsedMs} ms）";
+                lblAnyLlmStatus.ForeColor = Color.FromArgb(21, 128, 61);
+                txtAnyLlmSummary.Text = BuildAnythingLlmResponseSummary(endpoint, result.RawBody);
+            }
+            else
+            {
+                lblAnyLlmStatus.Text = $"狀態：失敗 {(result.StatusCode > 0 ? $"HTTP {result.StatusCode}" : "連線錯誤")}（{result.ElapsedMs} ms）";
+                lblAnyLlmStatus.ForeColor = Color.FromArgb(220, 38, 38);
+                txtAnyLlmSummary.Text = result.ErrorMessage ?? "請求失敗";
+            }
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                btnAnyLlmSend.Enabled = true;
+            }
+        }
+    }
+
+    private string BuildAnythingLlmResponseSummary(string endpoint, string rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return "（無回應內容）";
+        }
+
+        try
+        {
+            if (endpoint.Contains("/auth", StringComparison.OrdinalIgnoreCase))
+            {
+                AnythingLlmAuthResponse? auth = JsonSerializer.Deserialize<AnythingLlmAuthResponse>(rawJson, AnythingLlmDefaults.JsonOptions);
+                if (auth is not null)
+                {
+                    string scopes = auth.Scopes is { Count: > 0 } ? string.Join(", ", auth.Scopes) : "無";
+                    return $"驗證結果：{(auth.Authenticated ? "✅ 已驗證 (authenticated: true)" : "❌ 驗證失敗")}{Environment.NewLine}權限範圍 (scopes)：{scopes}";
+                }
+            }
+
+            if (endpoint.Contains("/workspaces", StringComparison.OrdinalIgnoreCase))
+            {
+                AnythingLlmWorkspacesResponse? wsResp = JsonSerializer.Deserialize<AnythingLlmWorkspacesResponse>(rawJson, AnythingLlmDefaults.JsonOptions);
+                if (wsResp?.Workspaces is { Count: > 0 })
+                {
+                    string selectedWs = cboAnyLlmWorkspace.Text;
+                    cboAnyLlmWorkspace.Items.Clear();
+                    foreach (AnythingLlmWorkspaceInfo w in wsResp.Workspaces)
+                    {
+                        cboAnyLlmWorkspace.Items.Add(w.Slug);
+                    }
+                    cboAnyLlmWorkspace.Text = wsResp.Workspaces.Any(w => w.Slug == selectedWs)
+                        ? selectedWs
+                        : wsResp.Workspaces[0].Slug;
+
+                    return $"共找到 {wsResp.Workspaces.Count} 個 Workspace：{Environment.NewLine}" +
+                        string.Join(Environment.NewLine, wsResp.Workspaces.Select(w => $"• {w.Name}  (slug: {w.Slug}, id: {w.Id})"));
+                }
+                return "未找到任何 Workspace。";
+            }
+
+            if (endpoint.Contains("/chat", StringComparison.OrdinalIgnoreCase))
+            {
+                AnythingLlmChatResponse? chat = JsonSerializer.Deserialize<AnythingLlmChatResponse>(rawJson, AnythingLlmDefaults.JsonOptions);
+                if (chat is not null)
+                {
+                    return !string.IsNullOrWhiteSpace(chat.Error)
+                        ? $"錯誤：{chat.Error}"
+                        : (chat.TextResponse ?? string.Empty);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            return $"摘要解析失敗：{ex.Message}";
+        }
+
+        return "已收到 JSON 回應，請檢視下方 Raw JSON。";
     }
 
     private void InitOllamaClientEvents()
@@ -2150,6 +2304,7 @@ public partial class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        _anythingLlmClient.Dispose();
         _ollamaClient.Dispose();
         DisconnectPlc();
         StopAndDisposeDigitalTwinServer();

@@ -39,6 +39,24 @@ partial class MainForm
     private TabPage tabWebServer = null!;
     private TabPage tabEpson = null!;
     private TabPage tabOllama = null!;
+    private TabPage tabAnythingLlm = null!;
+
+    // ===== 頁籤 7：RESTful API (AnythingLLM) =====
+    private TextBox txtAnyLlmBaseUrl = null!;
+    private TextBox txtAnyLlmApiKey = null!;
+    private CheckBox chkAnyLlmShowKey = null!;
+    private ComboBox cboAnyLlmWorkspace = null!;
+    private ComboBox cboAnyLlmMethod = null!;
+    private ComboBox cboAnyLlmEndpoint = null!;
+    private Button btnAnyLlmPresetAuth = null!;
+    private Button btnAnyLlmPresetWorkspaces = null!;
+    private Button btnAnyLlmPresetChat = null!;
+    private Button btnAnyLlmSend = null!;
+    private Button btnAnyLlmClear = null!;
+    private Label lblAnyLlmStatus = null!;
+    private TextBox txtAnyLlmRequestBody = null!;
+    private TextBox txtAnyLlmSummary = null!;
+    private TextBox txtAnyLlmResponseRaw = null!;
 
     // ===== 頁籤 6：RESTful API (Ollama) =====
     private TextBox txtOllamaBaseUrl = null!;
@@ -544,12 +562,19 @@ partial class MainForm
             Padding = new Padding(10)
         };
 
+        tabAnythingLlm = new TabPage("RESTful API (AnythingLLM)")
+        {
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(10)
+        };
+
         BuildManualTab();
         BuildAutoTab();
         BuildVisionTab();
         BuildWebServerTab();
         BuildEpsonTab();
         BuildOllamaTab();
+        BuildAnythingLlmTab();
 
         tabMain.TabPages.Add(tabManual);
         tabMain.TabPages.Add(tabAuto);
@@ -557,6 +582,7 @@ partial class MainForm
         tabMain.TabPages.Add(tabWebServer);
         tabMain.TabPages.Add(tabEpson);
         tabMain.TabPages.Add(tabOllama);
+        tabMain.TabPages.Add(tabAnythingLlm);
         pnlCenterHost.Controls.Add(tabMain);
 
         pollTimer.Interval = 50;
@@ -2228,5 +2254,371 @@ partial class MainForm
         root.Controls.Add(presetFlow, 0, 1);
         root.Controls.Add(bodyGrid, 0, 2);
         tabOllama.Controls.Add(root);
+    }
+
+    private void BuildAnythingLlmTab()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Color.FromArgb(241, 245, 249)
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 152F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        // 1. 連線、API Key 與請求設定
+        var grpRequest = new GroupBox
+        {
+            Text = "AnythingLLM RESTful API 請求設定（Bearer API Key 驗證，支援 GET / POST / PUT / DELETE）",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(10, 6, 10, 6),
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold)
+        };
+
+        var reqLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3
+        };
+        reqLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
+        reqLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
+        reqLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+
+        // 第 1 列：Base URL + Workspace + Status
+        var row1 = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+
+        var lblUrl = new Label
+        {
+            Text = "Base URL：",
+            AutoSize = true,
+            Margin = new Padding(0, 7, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        txtAnyLlmBaseUrl = new TextBox
+        {
+            Text = Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.DefaultBaseUrl,
+            Width = 220,
+            Margin = new Padding(0, 4, 14, 0),
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular)
+        };
+
+        var lblWs = new Label
+        {
+            Text = "Workspace：",
+            AutoSize = true,
+            Margin = new Padding(0, 7, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        cboAnyLlmWorkspace = new ComboBox
+        {
+            Width = 175,
+            DropDownStyle = ComboBoxStyle.DropDown,
+            Margin = new Padding(0, 4, 14, 0),
+            Font = new Font("Consolas", 9.2F, FontStyle.Regular)
+        };
+        cboAnyLlmWorkspace.Items.Add(Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.DefaultWorkspace);
+        cboAnyLlmWorkspace.Text = Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.DefaultWorkspace;
+
+        lblAnyLlmStatus = new Label
+        {
+            Text = "狀態：待命中",
+            AutoSize = true,
+            Margin = new Padding(4, 7, 0, 0),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        row1.Controls.AddRange([lblUrl, txtAnyLlmBaseUrl, lblWs, cboAnyLlmWorkspace, lblAnyLlmStatus]);
+
+        // 第 2 列：API Key + 顯示切換
+        var row2 = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+
+        var lblKey = new Label
+        {
+            Text = "API Key：",
+            AutoSize = true,
+            Margin = new Padding(0, 7, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        txtAnyLlmApiKey = new TextBox
+        {
+            Text = Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.DefaultApiKey,
+            Width = 340,
+            UseSystemPasswordChar = true,
+            Margin = new Padding(0, 4, 10, 0),
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular)
+        };
+        chkAnyLlmShowKey = new CheckBox
+        {
+            Text = "顯示 API Key",
+            AutoSize = true,
+            Margin = new Padding(0, 6, 0, 0),
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular)
+        };
+        chkAnyLlmShowKey.CheckedChanged += (_, _) =>
+        {
+            txtAnyLlmApiKey.UseSystemPasswordChar = !chkAnyLlmShowKey.Checked;
+        };
+
+        row2.Controls.AddRange([lblKey, txtAnyLlmApiKey, chkAnyLlmShowKey]);
+
+        // 第 3 列：Method + Endpoint + Send / Clear
+        var row3 = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+
+        var lblMethod = new Label
+        {
+            Text = "HTTP 方法：",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        cboAnyLlmMethod = new ComboBox
+        {
+            Width = 90,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(0, 5, 12, 0),
+            Font = new Font("Consolas", 9.5F, FontStyle.Bold)
+        };
+        cboAnyLlmMethod.Items.AddRange(["GET", "POST", "PUT", "DELETE"]);
+        cboAnyLlmMethod.SelectedIndex = 0;
+
+        var lblEndpoint = new Label
+        {
+            Text = "Endpoint：",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        cboAnyLlmEndpoint = new ComboBox
+        {
+            Width = 280,
+            DropDownStyle = ComboBoxStyle.DropDown,
+            Margin = new Padding(0, 5, 14, 0),
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular)
+        };
+        cboAnyLlmEndpoint.Items.AddRange([
+            Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.AuthEndpoint,
+            Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.WorkspacesEndpoint,
+            Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.BuildChatEndpoint(Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.DefaultWorkspace)
+        ]);
+        cboAnyLlmEndpoint.Text = Fx3uMonitor.AnythingLlm.AnythingLlmDefaults.WorkspacesEndpoint;
+
+        btnAnyLlmSend = new Button
+        {
+            Text = "送出請求",
+            Size = new Size(120, 31),
+            Margin = new Padding(0, 2, 8, 0),
+            BackColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAnyLlmSend.FlatAppearance.BorderSize = 0;
+        btnAnyLlmSend.Click += BtnAnyLlmSend_Click;
+
+        btnAnyLlmClear = new Button
+        {
+            Text = "清除結果",
+            Size = new Size(100, 31),
+            Margin = new Padding(0, 2, 0, 0),
+            BackColor = Color.FromArgb(100, 116, 139),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAnyLlmClear.FlatAppearance.BorderSize = 0;
+        btnAnyLlmClear.Click += (_, _) =>
+        {
+            txtAnyLlmSummary.Clear();
+            txtAnyLlmResponseRaw.Clear();
+            lblAnyLlmStatus.Text = "狀態：已清除";
+            lblAnyLlmStatus.ForeColor = Color.FromArgb(100, 116, 139);
+        };
+
+        row3.Controls.AddRange([lblMethod, cboAnyLlmMethod, lblEndpoint, cboAnyLlmEndpoint, btnAnyLlmSend, btnAnyLlmClear]);
+
+        reqLayout.Controls.Add(row1, 0, 0);
+        reqLayout.Controls.Add(row2, 0, 1);
+        reqLayout.Controls.Add(row3, 0, 2);
+        grpRequest.Controls.Add(reqLayout);
+
+        // 2. 快捷範例工具列
+        var presetFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(2, 6, 2, 0)
+        };
+
+        var lblPreset = new Label
+        {
+            Text = "快捷範例：",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 8, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+
+        btnAnyLlmPresetAuth = new Button
+        {
+            Text = "GET /api/v1/auth（驗證）",
+            Size = new Size(195, 32),
+            Margin = new Padding(0, 0, 8, 0),
+            BackColor = Color.FromArgb(16, 185, 129),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAnyLlmPresetAuth.FlatAppearance.BorderSize = 0;
+        btnAnyLlmPresetAuth.Click += BtnAnyLlmPresetAuth_Click;
+
+        btnAnyLlmPresetWorkspaces = new Button
+        {
+            Text = "GET /api/v1/workspaces（工作區）",
+            Size = new Size(235, 32),
+            Margin = new Padding(0, 0, 8, 0),
+            BackColor = Color.FromArgb(14, 116, 144),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAnyLlmPresetWorkspaces.FlatAppearance.BorderSize = 0;
+        btnAnyLlmPresetWorkspaces.Click += BtnAnyLlmPresetWorkspaces_Click;
+
+        btnAnyLlmPresetChat = new Button
+        {
+            Text = "POST /api/v1/workspace/chat（對話）",
+            Size = new Size(255, 32),
+            Margin = new Padding(0, 0, 8, 0),
+            BackColor = Color.FromArgb(124, 58, 237),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAnyLlmPresetChat.FlatAppearance.BorderSize = 0;
+        btnAnyLlmPresetChat.Click += BtnAnyLlmPresetChat_Click;
+
+        presetFlow.Controls.AddRange([lblPreset, btnAnyLlmPresetAuth, btnAnyLlmPresetWorkspaces, btnAnyLlmPresetChat]);
+
+        // 3. 左右分割：左為 Request JSON，右為回應摘要 + Raw JSON
+        var bodyGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1
+        };
+        bodyGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
+        bodyGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
+
+        var grpPayload = new GroupBox
+        {
+            Text = "Request Body (JSON，GET 請求時忽略)",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(8, 6, 8, 8),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+        txtAnyLlmRequestBody = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ScrollBars = ScrollBars.Both,
+            WordWrap = false,
+            AcceptsReturn = true,
+            AcceptsTab = true,
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular),
+            BackColor = Color.FromArgb(248, 250, 252)
+        };
+        grpPayload.Controls.Add(txtAnyLlmRequestBody);
+
+        var rightGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = new Padding(6, 0, 0, 0)
+        };
+        rightGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 42F));
+        rightGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 58F));
+
+        var grpSummary = new GroupBox
+        {
+            Text = "驗證狀態 / Workspace 清單 / AI 回覆摘要",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(8, 6, 8, 8),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+        txtAnyLlmSummary = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Regular),
+            BackColor = Color.FromArgb(248, 250, 252)
+        };
+        grpSummary.Controls.Add(txtAnyLlmSummary);
+
+        var grpRaw = new GroupBox
+        {
+            Text = "Response Raw JSON",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(8, 6, 8, 8),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+        txtAnyLlmResponseRaw = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Both,
+            WordWrap = false,
+            Font = new Font("Consolas", 9F, FontStyle.Regular),
+            BackColor = Color.FromArgb(15, 23, 42),
+            ForeColor = Color.FromArgb(226, 232, 240)
+        };
+        grpRaw.Controls.Add(txtAnyLlmResponseRaw);
+
+        rightGrid.Controls.Add(grpSummary, 0, 0);
+        rightGrid.Controls.Add(grpRaw, 0, 1);
+
+        bodyGrid.Controls.Add(grpPayload, 0, 0);
+        bodyGrid.Controls.Add(rightGrid, 1, 0);
+
+        root.Controls.Add(grpRequest, 0, 0);
+        root.Controls.Add(presetFlow, 0, 1);
+        root.Controls.Add(bodyGrid, 0, 2);
+        tabAnythingLlm.Controls.Add(root);
     }
 }
