@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第三階段完整開發歷程與工程思考鏈 (CoT) 檔案庫 — 115_AI01_fx3u_mech03</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #334155;
+      --text-strong: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --purple: #4f46e5;
+      --purple-soft: #eef2ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: none;
+      border: 1px solid #bae6fd;
+    }
+    .back-btn:hover { background: var(--accent); color: #fff; }
+    .title-wrap h1 { margin: 0; font-size: 17px; color: var(--text-strong); }
+    .title-wrap span { font-size: 12px; color: var(--muted); }
+
+    .container { max-width: 1140px; margin: 0 auto; padding: 22px 20px 72px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-k { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .stat-v { font-size: 22px; font-weight: 800; color: var(--text-strong); margin-top: 2px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .search-box {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .search-box input {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      min-width: 220px;
+    }
+    .action-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-strong);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: var(--subtle); }
+
+    .turn-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .turn-head {
+      padding: 13px 18px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .turn-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      color: var(--text-strong);
+      font-size: 15px;
+    }
+    .turn-num {
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--text-strong);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .tag-ollama { background: var(--amber-soft); color: var(--amber); border: 1px solid #fde68a; }
+    .tag-anyllm { background: var(--accent-soft); color: var(--accent); border: 1px solid #bae6fd; }
+    .tag-lmstudio { background: var(--purple-soft); color: var(--purple); border: 1px solid #c7d2fe; }
+    .tag-gemini { background: var(--green-soft); color: var(--green); border: 1px solid #a7f3d0; }
+    .tag-ui { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .tag-sec { background: var(--red-soft); color: var(--red); border: 1px solid #fecaca; }
+
+    .turn-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .prompt-box {
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+      font-size: 14px;
+      color: #1e3a8a;
+      white-space: pre-wrap;
+    }
+    .prompt-box strong { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; color: #2563eb; }
+
+    details.cot {
+      border: 1px solid #c7d2fe;
+      border-radius: 10px;
+      background: #fafaff;
+      overflow: hidden;
+    }
+    details.cot summary {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--purple);
+      background: var(--purple-soft);
+      user-select: none;
+    }
+    .cot-content {
+      padding: 12px 16px;
+      font-size: 13.5px;
+      border-top: 1px solid #e0e7ff;
+    }
+    .cot-content ol, .cot-content ul { margin: 6px 0; padding-left: 20px; }
+    .cot-content li { margin: 4px 0; }
+
+    .result-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--green-soft);
+      border: 1px solid #bbf7d0;
+      font-size: 13.5px;
+    }
+    .result-box strong.res-title { display: block; color: var(--green); font-size: 12px; margin-bottom: 4px; }
+
+    .redact-note {
+      background: var(--amber-soft);
+      border: 1px solid #fde68a;
+      color: var(--amber);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    code {
+      font-family: Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--subtle);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0369a1;
+    }
+    @media (max-width: 780px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="back-btn" href="../index.html">← 專案總覽主頁</a>
+      <a class="back-btn" href="stage3_journey.html">📖 第三階段教學版</a>
+      <div class="title-wrap">
+        <h1>第三階段完整開發歷程與工程思考鏈 (CoT) 檔案庫</h1>
+        <span>Ollama × AnythingLLM × LM Studio × Google Gemini × 機丙第三題出料聯動 × .env 金鑰安全</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="redact-note">
+      🔒 <strong>安全去識別化聲明：</strong>本公開檔案庫已將對話中出現的所有真實 API Key 替換為 <code>&lt;YOUR_GEMINI_API_KEY&gt;</code> 與 <code>&lt;YOUR_ANYTHINGLLM_API_KEY&gt;</code>；實際金鑰僅存放於受 <code>.gitignore</code> 忽略的本機 <code>.env</code> 檔案中。
+    </div>
+
+    <section class="stats">
+      <div class="stat"><div class="stat-k">完整紀錄回合</div><div class="stat-v">10 回合</div></div>
+      <div class="stat"><div class="stat-k">整合 LLM 平台</div><div class="stat-v">4 大引擎</div></div>
+      <div class="stat"><div class="stat-k">自動化單元測試</div><div class="stat-v" style="color:var(--green);">88 / 88</div></div>
+      <div class="stat"><div class="stat-k">C# 金鑰硬編碼</div><div class="stat-v" style="color:var(--green);">0 筆</div></div>
+    </section>
+
+    <section class="toolbar">
+      <div class="filter-row">
+        <button class="filter-btn active" data-filter="all">全部 (10)</button>
+        <button class="filter-btn" data-filter="ollama">Ollama</button>
+        <button class="filter-btn" data-filter="anyllm">AnythingLLM</button>
+        <button class="filter-btn" data-filter="lmstudio">LM Studio</button>
+        <button class="filter-btn" data-filter="gemini">Gemini</button>
+        <button class="filter-btn" data-filter="ui">出料聯動 UI</button>
+        <button class="filter-btn" data-filter="sec">資安與 .env</button>
+      </div>
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="搜尋關鍵字（如 /api/v1、gemma4、.env）..." />
+        <button class="action-btn" type="button" onclick="toggleAllCot(true)">展開全部 CoT</button>
+        <button class="action-btn" type="button" onclick="toggleAllCot(false)">收合全部 CoT</button>
+      </div>
+    </section>
+
+    <!-- Turn 01 -->
+    <article class="turn-card" data-cat="ollama">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 01</span>新增 Ollama RESTful API 客戶端與頁籤</div>
+        <span class="tag tag-ollama">Ollama</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>新增功能，restful API(支援get, post...)。
+Ollama: http://127.0.0.1:11434
+- GET /api/tags
+- POST /api/generate  { "model": "gemma4:e4b", "prompt": "一句話介紹五股", "stream": false }
+- POST /api/chat      { "model": "gemma4:e4b", "messages": [system, user], "stream": false }</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>盤點專案架構：確認為 <code>Fx3uMonitor</code>（C# .NET 10 WinForms），既有 <code>DigitalTwinServer</code>、<code>EpsonRcClient</code> 皆採獨立模組＋<code>LogEmitted</code> 事件。</li>
+              <li>探測本機 Ollama（<code>http://127.0.0.1:11434/api/tags</code>）：確認服務運行中且已安裝 <code>gemma4:e4b</code> 等 6 個模型。</li>
+              <li>設計 <code>OllamaModels.cs</code> 與 <code>OllamaClient.cs</code>：封裝強型別 <code>GetTagsAsync</code>、<code>GenerateAsync</code>、<code>ChatAsync</code> 及通用 <code>SendRawAsync(HttpMethod, endpoint, jsonBody)</code>（支援 GET/POST/PUT/DELETE），並支援注入 <code>HttpMessageHandler</code> 供單元測試。</li>
+              <li>於 <code>MainForm.Designer.cs</code> 與 <code>MainForm.cs</code> 新增 <code>RESTful API (Ollama)</code> 頁籤，提供一鍵範本、Request JSON 編輯器、回覆摘要區與 Raw JSON 檢視區。</li>
+              <li>實機驗證三個端點：觀察到 <code>/api/generate</code> 在無上下文時將「五股」誤解為「五檔股票」，而 <code>/api/chat</code> 搭配 system prompt 能正確回答新北市五股區地理介紹。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>新增 <code>OllamaModels.cs</code>、<code>OllamaClient.cs</code>、<code>OllamaClientTests.cs</code>（5 項測試）；建置 0 警告 0 錯誤，<strong>76 / 76</strong> 測試通過，本機 Ollama 三端點皆 HTTP 200。</div>
+      </div>
+    </article>
+
+    <!-- Turn 02 -->
+    <article class="turn-card" data-cat="ollama">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 02</span>指定支援的 4 個 Ollama 模型清單</div>
+        <span class="tag tag-ollama">Ollama</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>支援模型:
+• qwen3-coder:latest  (17.28 GB, 30.5B)
+• gemma4:e4b  (8.95 GB, 8.0B)
+• llama3.2-vision:latest  (7.28 GB, 10.7B)
+• gemma3:27b  (16.20 GB, 27.4B)</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>在 <code>OllamaApiDefaults</code> 新增 <code>SupportedModels</code> 與忽略大小寫的 <code>IsSupportedModel()</code>。</li>
+              <li><code>cboOllamaModel</code> 啟動時即預載這 4 個模型，並加入 <code>SelectedIndexChanged</code> 自動同步更新 Request JSON 的 <code>"model"</code> 欄位。</li>
+              <li>呼叫 <code>GET /api/tags</code> 後，摘要區分組顯示「支援模型」與「其他已安裝模型」。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>新增 <code>SupportedModels_ContainsExpectedModels</code> 測試；建置 0 警告 0 錯誤，<strong>77 / 77</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 03 -->
+    <article class="turn-card" data-cat="anyllm">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 03</span>新增 AnythingLLM RESTful API 整合與 /api/v1 路徑除錯</div>
+        <span class="tag tag-anyllm">AnythingLLM</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>新增功能。
+AnythungLLM: http://127.0.0.1:3001
+API Key: &lt;YOUR_ANYTHINGLLM_API_KEY&gt;
+workspaces: ai_test
+- GET /v1/workspaces
+- GET /v1/auth
+- POST /v1/chat  { "message": "What is AI?", "mode": "chat" }</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>實機探測本機 AnythingLLM 端點：發現 <code>/v1/auth</code> 與 <code>/v1/workspaces</code> 回傳 <strong>HTTP 404</strong>，而 <code>/api/v1/auth</code>、<code>/api/v1/workspaces</code>、<code>/api/v1/workspace/ai_test/chat</code> 皆回傳 <strong>HTTP 200</strong>！</li>
+              <li>設計 <code>AnythingLlmModels.cs</code> 與 <code>AnythingLlmClient.cs</code>：重用 <code>RestApiResult</code> 與 <code>OllamaClient.NormalizeBaseUrl</code>，自動帶入 <code>Authorization: Bearer</code> 標頭。</li>
+              <li>新增 <code>RESTful API (AnythingLLM)</code> 頁籤，提供 API Key 顯示／隱藏勾選、Workspace 下拉選單自動同步 chat 端點。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>新增 <code>AnythingLlmClientTests.cs</code>（4 項測試）；本機實測三端點皆 HTTP 200，<strong>81 / 81</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 04 -->
+    <article class="turn-card" data-cat="lmstudio">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 04</span>新增 LM Studio 雙協定 RESTful API（原生 + OpenAI 相容）</div>
+        <span class="tag tag-lmstudio">LM Studio</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>新增功能。
+LMStudio: http://127.0.0.1:1234
+- GET /api/v1/models
+- POST /api/v1/chat (input, context_length, temperature)
+- POST /v1/chat/completions (messages, temperature, stream: false)</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>實測 <code>GET http://127.0.0.1:1234/api/v1/models</code>：確認回傳 JSON 結構包含 <code>models[].key</code>、<code>size_bytes</code>、<code>params_string</code>。</li>
+              <li>設計 <code>LmStudioModels.cs</code> 與 <code>LmStudioClient.cs</code>：同時支援原生 <code>/api/v1/chat</code>（新增 <code>ExtractMessageText()</code> 過濾 <code>reasoning</code> 區塊）與 OpenAI 相容 <code>/v1/chat/completions</code>（<code>ExtractAssistantText()</code>）。</li>
+              <li>新增 <code>RESTful API (LM Studio)</code> 頁籤與一鍵範本按鈕，支援切換模型自動更新 JSON。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>新增 <code>LmStudioClientTests.cs</code>（3 項測試）；建置 0 警告 0 錯誤，<strong>84 / 84</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 05 -->
+    <article class="turn-card" data-cat="ui">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 05</span>於機丙第三題頁籤新增「完成出料自動通知 LLM」聯動區</div>
+        <span class="tag tag-ui">出料聯動 UI</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>在機丙第三題頁面，新增支援本地端模型功能。
+可以勾選支援或不支援 Ollama、AntThingLLM、LMStudio。
+若勾選支援，預設是完成出料動作送出訊息給LLM。
+多一個視窗可以填入訊息。預設訊息是"完成一個工件"。</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>檢查 <code>Mech03Controller.cs</code> 與 <code>MainForm.cs</code>：確認 <code>_completedCycles++</code> 發生在步序 12 排料後上升 → 步序 13 完成一個工件。</li>
+              <li>於 <code>BuildAutoTab()</code> 下方擴增為 3 列，新增 <code>grpAutoLocalLlm</code>：含 3 個勾選框、「出料送出訊息」輸入框（預設 <code>完成一個工件</code>）、「測試送出」與「查看回覆」視窗按鈕。</li>
+              <li>在 <code>NotifyLocalLlmsOnDischargeAsync()</code> 採 <code>Task.WhenAll</code> 並行非同步呼叫，避免阻塞 PLC 輪詢與 WinForms UI 執行緒。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>建置 0 警告 0 錯誤，<strong>84 / 84</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 06 -->
+    <article class="turn-card" data-cat="ui">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 06</span>於傳送訊息下方新增「LLM 回覆訊息」多行欄位</div>
+        <span class="tag tag-ui">出料聯動 UI</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>在傳送訊息下方，多一個訊息欄，填入回覆的訊息。</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>調整 <code>autoRoot</code> Row 2 高度為 <code>158F</code>，並將 <code>llmLayout</code> 改為 3 列，於送出列正下方新增唯讀多行 <code>txtAutoLlmReply</code>（附垂直捲軸）。</li>
+              <li>送出前先顯示等待提示，所有模型回覆完成後直接填入最新結果。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>建置 0 警告 0 錯誤，<strong>84 / 84</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 07 -->
+    <article class="turn-card" data-cat="ui">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 07</span>新增「清空回覆」按鈕</div>
+        <span class="tag tag-ui">出料聯動 UI</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>多一個按鈕，可以清空回覆訊息</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>在 <code>llmMsgRow</code> 擴充為 5 欄，於「查看回覆」旁新增紅色 <code>btnAutoLlmClearReply</code>。</li>
+              <li>點擊後同步清空 <code>txtAutoLlmReply</code>、<code>_autoLlmReplyHistory</code>，並更新狀態標籤。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>建置 0 警告 0 錯誤，<strong>84 / 84</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 08 -->
+    <article class="turn-card" data-cat="gemini">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 08</span>新增 Google Gemini RESTful API 客戶端與頁籤</div>
+        <span class="tag tag-gemini">Gemini</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>新增功能。
+Gemini
+API Key: &lt;YOUR_GEMINI_API_KEY&gt;
+- GET 列出所有可用模型  https://generativelanguage.googleapis.com/v1beta/models?key=YOUR_API_KEY
+- POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=YOUR_API_KEY_HERE</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>設計 <code>GeminiModels.cs</code> 與 <code>GeminiClient.cs</code>：支援 <code>ListModelsAsync()</code> 與 <code>GenerateContentAsync(model, request)</code>。</li>
+              <li>於 <code>BuildTargetUrlWithKey()</code> 自動附加 <code>?key=</code>（若 URL 尚未指定），並於 <code>MaskApiKey()</code> 自動將日誌與回傳 URL 的金鑰遮罩為 <code>***</code>。</li>
+              <li>新增 <code>RESTful API (Gemini)</code> 頁籤，查詢模型清單後自動篩選支援 <code>generateContent</code> 的模型填入下拉選單。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>新增 <code>GeminiClientTests.cs</code>（3 項測試）；建置 0 警告 0 錯誤，<strong>87 / 87</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 09 -->
+    <article class="turn-card" data-cat="gemini ui">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 09</span>機丙第三題出料聯動區加入 Gemini 勾選框</div>
+        <span class="tag tag-gemini">Gemini</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>機丙第三題自動控制」頁籤的完成出料聯動區加入 Gemini 勾選框</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>於 <code>grpAutoLocalLlm</code> 的勾選列新增 <code>chkAutoLlmGemini</code>。</li>
+              <li>在 <code>NotifyLocalLlmsOnDischargeAsync()</code> 加入 Gemini 並行任務，呼叫 <code>_geminiClient.GenerateContentAsync(geminiModel, req)</code> 並彙整結果至回覆框。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>建置 0 警告 0 錯誤，<strong>87 / 87</strong> 測試通過。</div>
+      </div>
+    </article>
+
+    <!-- Turn 10 -->
+    <article class="turn-card" data-cat="sec gemini">
+      <div class="turn-head">
+        <div class="turn-title"><span class="turn-num">Turn 10</span>Gemini API Key 移至 .env、加入 .gitignore 並全專案掃描驗證</div>
+        <span class="tag tag-sec">資安與 .env</span>
+      </div>
+      <div class="turn-body">
+        <div class="prompt-box"><strong>User Prompt</strong>1. Gemini API Key需要改到.env，並且加到.gitignore
+2. 幫我確認，C#程式碼都沒有Gemini API Key</div>
+        <details class="cot">
+          <summary>展開 AI 工程思考鏈 (CoT)</summary>
+          <div class="cot-content">
+            <ol>
+              <li>更新 <code>.gitignore</code> 加入 <code>.env</code>、<code>.env.*</code> 並保留 <code>!.env.example</code>；建立本機 <code>.env</code> 與範本 <code>.env.example</code>。</li>
+              <li>於 <code>GeminiModels.cs</code> 移除硬編碼金鑰，改寫 <code>LoadApiKey()</code> 與 <code>ReadEnvFileValue()</code>（依序讀取環境變數與上層目錄 <code>.env</code>）。</li>
+              <li>以 <code>git check-ignore -v .env</code> 確認忽略規則生效，並掃描全專案 <strong>33 個 <code>.cs</code> 檔案</strong>確認 <code>AIzaSy</code> 與完整金鑰命中數皆為 <strong>0</strong>。</li>
+            </ol>
+          </div>
+        </details>
+        <div class="result-box"><strong class="res-title">✅ 執行成果與驗證</strong>新增 <code>ReadEnvFileValue_ParsesKeyIgnoringCommentsAndQuotes</code> 測試；<code>.gitignore:62:.env</code> 生效、33 個 <code>.cs</code> 檔 0 筆金鑰殘留，<strong>88 / 88</strong> 測試通過。</div>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    const searchInput = document.getElementById('searchInput');
+    const cards = document.querySelectorAll('.turn-card');
+    let currentFilter = 'all';
+
+    function applyFilters() {
+      const q = searchInput.value.trim().toLowerCase();
+      cards.forEach(card => {
+        const cats = (card.dataset.cat || '').split(/\s+/);
+        const matchCat = currentFilter === 'all' || cats.includes(currentFilter);
+        const matchQuery = !q || card.innerText.toLowerCase().includes(q);
+        card.style.display = (matchCat && matchQuery) ? '' : 'none';
+      });
+    }
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        applyFilters();
+      });
+    });
+
+    searchInput.addEventListener('input', applyFilters);
+
+    function toggleAllCot(open) {
+      document.querySelectorAll('details.cot').forEach(d => d.open = open);
+    }
+  </script>
+</body>
+</html>

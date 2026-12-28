@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第三階段教學｜RESTful API 整合 × Ollama × AnythingLLM × LM Studio × Gemini × .env 金鑰安全</title>
+  <style>
+    :root,
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-code: #0f172a;
+      --border: #e2e8f0;
+      --text: #334155;
+      --text-strong: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --purple: #4f46e5;
+      --purple-soft: #eef2ff;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+      --sidebar-w: 268px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-card: #111a2e;
+      --bg-subtle: #162238;
+      --bg-code: #060a14;
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #cbd5e1;
+      --text-strong: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --purple: #818cf8;
+      --purple-soft: rgba(129, 140, 248, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft JhengHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.72;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--sidebar-w);
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 30;
+    }
+    .side-brand {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-strong);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .side-brand small {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 6px 0 4px;
+    }
+    .nav-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+    .nav-list a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .nav-list a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+    .side-actions {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .side-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-strong);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .side-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .side-btn:hover { opacity: 0.92; text-decoration: none; }
+
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 28px 32px 72px;
+      max-width: 1120px;
+    }
+
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--green);
+      background: var(--green-soft);
+      border: 1px solid rgba(5, 150, 105, 0.3);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 { margin: 0 0 10px; font-size: clamp(22px, 2.8vw, 30px); color: var(--text-strong); line-height: 1.35; }
+    .hero p { margin: 0 0 16px; color: var(--text-muted); font-size: 15px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    section.card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+    section.card h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    section.card h3 { margin: 18px 0 8px; font-size: 16px; color: var(--text-strong); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .feature-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+    }
+    .feature-box h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--text-strong); }
+    .feature-box p, .feature-box li { font-size: 13.5px; margin: 4px 0; }
+    .feature-box ul { margin: 6px 0 0; padding-left: 18px; }
+
+    .callout {
+      padding: 14px 16px;
+      border-radius: 12px;
+      margin: 14px 0;
+      font-size: 14px;
+      border: 1px solid var(--border);
+    }
+    .callout-info { background: var(--accent-soft); border-color: rgba(2, 132, 199, 0.3); }
+    .callout-warn { background: var(--amber-soft); border-color: rgba(180, 83, 9, 0.3); }
+    .callout-safe { background: var(--green-soft); border-color: rgba(5, 150, 105, 0.3); }
+    .callout strong { color: var(--text-strong); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--bg-subtle); color: var(--text-strong); font-weight: 700; }
+
+    pre {
+      background: var(--bg-code);
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12.8px;
+      line-height: 1.55;
+      margin: 10px 0;
+    }
+    code {
+      font-family: Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--bg-subtle);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--accent);
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    .flow-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .flow-node {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-strong);
+    }
+    .flow-arrow { color: var(--accent); font-weight: 900; font-size: 16px; }
+
+    @media (max-width: 900px) {
+      .sidebar { position: static; width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { margin-left: 0; padding: 18px 14px 48px; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <small>115_AI01_fx3u_mech03 · 第三階段</small>
+        RESTful API × 多模型 LLM 整合教學
+      </div>
+
+      <div>
+        <div class="nav-group-title">章節導覽</div>
+        <ul class="nav-list">
+          <li><a href="#overview">1. 階段總覽與架構</a></li>
+          <li><a href="#ollama">2. Ollama 本機推論 API</a></li>
+          <li><a href="#anythingllm">3. AnythingLLM 工作區 API</a></li>
+          <li><a href="#lmstudio">4. LM Studio 雙協定 API</a></li>
+          <li><a href="#gemini">5. Google Gemini 雲端 API</a></li>
+          <li><a href="#auto-hook">6. 機丙第三題出料自動聯動</a></li>
+          <li><a href="#env-security">7. .env 金鑰管理與資安防護</a></li>
+          <li><a href="#testing">8. 單元測試與驗證總表</a></li>
+        </ul>
+      </div>
+
+      <div class="side-actions">
+        <a class="side-btn primary" href="stage3_full_archive.html">🗂️ 完整對話與 CoT 檔案庫</a>
+        <a class="side-btn" href="../index.html">← 回專案總覽主頁</a>
+        <a class="side-btn" href="stage2_journey.html">📖 第二階段教學版</a>
+        <button class="side-btn" type="button" onclick="toggleTheme()">🌓 切換深／淺色主題</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="hero">
+        <div class="kicker">✔ 第三階段已完成（Step 8：多模型 LLM RESTful API 整合）</div>
+        <h1>RESTful API × Ollama × AnythingLLM × LM Studio × Google Gemini 實戰教學</h1>
+        <p>
+          本階段為 <code>Fx3uMonitor</code> 建置完整的 <strong>本地端＋雲端多模型 LLM RESTful API 整合架構</strong>（支援 <code>GET</code>、<code>POST</code>、<code>PUT</code>、<code>DELETE</code>），
+          將機電整合丙級第三題的「<strong>完成出料動作（CompletedCycles 遞增）</strong>」直接串接至四大推論引擎，並落實 <code>.env</code> ＋ <code>.gitignore</code> 金鑰零硬編碼防護。
+        </p>
+        <div class="pill-row">
+          <span class="pill">🌐 通用 RESTful API (GET/POST/PUT/DELETE)</span>
+          <span class="pill">🦙 Ollama (:11434)</span>
+          <span class="pill">📚 AnythingLLM (:3001 Bearer)</span>
+          <span class="pill">🖥️ LM Studio (:1234 Native + OpenAI)</span>
+          <span class="pill">✨ Google Gemini (v1beta + ?key=)</span>
+          <span class="pill">🔒 .env + .gitignore 金鑰隔離</span>
+          <span class="pill">✅ 88 / 88 xUnit 測試通過</span>
+        </div>
+      </section>
+
+      <section id="overview" class="card">
+        <h2>1. 階段總覽與系統架構</h2>
+        <p>
+          四組 LLM 客戶端皆採用相同的設計模式：<strong>獨立 DTO 模型檔 + 獨立 <code>HttpClient</code> 封裝類別 + 共用 <code>RestApiResult</code> + <code>LogEmitted</code> 日誌事件 + 可注入 <code>HttpMessageHandler</code> 單元測試</strong>，並各自在 WinForms 主畫面擁有獨立的操作與除錯頁籤。
+        </p>
+
+        <div class="flow-strip">
+          <div class="flow-node">FX3U 機丙第三題<br><small>步序 12 → 13 出料完成</small></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node">CompletedCycles 遞增<br><small>非同步並行觸發</small></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node">Ollama / AnythingLLM<br>LM Studio / Gemini</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node">回覆訊息欄 &amp; 紀錄視窗<br><small>可一鍵「清空回覆」</small></div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>平台</th>
+              <th>預設位址</th>
+              <th>驗證方式</th>
+              <th>核心端點</th>
+              <th>程式碼模組</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Ollama</strong></td>
+              <td><code>http://127.0.0.1:11434</code></td>
+              <td>免驗證（本機）</td>
+              <td><code>GET /api/tags</code><br><code>POST /api/generate</code><br><code>POST /api/chat</code></td>
+              <td><code>Fx3uMonitor/Ollama/</code></td>
+            </tr>
+            <tr>
+              <td><strong>AnythingLLM</strong></td>
+              <td><code>http://127.0.0.1:3001</code></td>
+              <td><code>Authorization: Bearer</code></td>
+              <td><code>GET /api/v1/auth</code><br><code>GET /api/v1/workspaces</code><br><code>POST /api/v1/workspace/{slug}/chat</code></td>
+              <td><code>Fx3uMonitor/AnythingLlm/</code></td>
+            </tr>
+            <tr>
+              <td><strong>LM Studio</strong></td>
+              <td><code>http://127.0.0.1:1234</code></td>
+              <td>免驗證（本機）</td>
+              <td><code>GET /api/v1/models</code><br><code>POST /api/v1/chat</code><br><code>POST /v1/chat/completions</code></td>
+              <td><code>Fx3uMonitor/LmStudio/</code></td>
+            </tr>
+            <tr>
+              <td><strong>Google Gemini</strong></td>
+              <td><code>https://generativelanguage.googleapis.com</code></td>
+              <td><code>?key=GEMINI_API_KEY</code><br>（讀取 <code>.env</code>）</td>
+              <td><code>GET /v1beta/models</code><br><code>POST /v1beta/models/{model}:generateContent</code></td>
+              <td><code>Fx3uMonitor/Gemini/</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="ollama" class="card">
+        <h2>2. Ollama 本機推論 RESTful API</h2>
+        <div class="grid-2">
+          <div class="feature-box">
+            <h4>支援模型清單（預設 <code>gemma4:e4b</code>）</h4>
+            <ul>
+              <li><code>qwen3-coder:latest</code> (17.28 GB, 30.5B)</li>
+              <li><code>gemma4:e4b</code> (8.95 GB, 8.0B)</li>
+              <li><code>llama3.2-vision:latest</code> (7.28 GB, 10.7B)</li>
+              <li><code>gemma3:27b</code> (16.20 GB, 27.4B)</li>
+            </ul>
+            <p>查詢 <code>GET /api/tags</code> 後會將「支援模型」與「其他已安裝模型」分組顯示，並自動同步 Request JSON 的 <code>"model"</code> 欄位。</p>
+          </div>
+          <div class="feature-box">
+            <h4>實測經驗小提醒</h4>
+            <p>
+              本機實測 <code>POST /api/generate</code> 時，若 prompt 僅寫「一句話介紹五股」，無上下文下 <code>gemma4:e4b</code> 可能將「五股」誤解為「五檔股票」；
+              改用 <code>POST /api/chat</code> 加上 <code>system</code> 角色提示詞，或明確寫成「新北市五股區」，即可穩定得到正確地理介紹。
+            </p>
+          </div>
+        </div>
+
+        <pre><code>// POST http://127.0.0.1:11434/api/chat
+{
+  "model": "gemma4:e4b",
+  "messages": [
+    { "role": "system", "content": "你是一個專業且幽默的繁體中文 AI 智慧助理。" },
+    { "role": "user", "content": "請用簡潔的繁體中文，介紹新北市五股區的地理環境與特色。" }
+  ],
+  "stream": false
+}</code></pre>
+      </section>
+
+      <section id="anythingllm" class="card">
+        <h2>3. AnythingLLM 工作區 RESTful API</h2>
+        <div class="callout callout-warn">
+          <strong>實測除錯重點：</strong>AnythingLLM 本機伺服器（<code>http://127.0.0.1:3001</code>）直接呼叫 <code>/v1/auth</code>、<code>/v1/workspaces</code> 會回傳 <strong>HTTP 404</strong>。
+          實際有效路徑皆帶有 <code>/api</code> 前綴：
+          <code>GET /api/v1/auth</code>、<code>GET /api/v1/workspaces</code>、<code>POST /api/v1/workspace/{slug}/chat</code>。
+        </div>
+        <ul>
+          <li>預設 Workspace：<code>ai_test</code>（查詢 workspaces 後會自動更新下拉選單）。</li>
+          <li>API Key 支援「顯示／隱藏」切換，並自動以 <code>Authorization: Bearer &lt;API_KEY&gt;</code> 送出。</li>
+          <li>切換 Workspace 時，若目前 Endpoint 包含 <code>/chat</code>，會自動更新為新的 workspace slug。</li>
+        </ul>
+        <pre><code>// POST http://127.0.0.1:3001/api/v1/workspace/ai_test/chat
+// Header: Authorization: Bearer &lt;YOUR_ANYTHINGLLM_API_KEY&gt;
+{
+  "message": "What is AI?",
+  "mode": "chat"
+}</code></pre>
+      </section>
+
+      <section id="lmstudio" class="card">
+        <h2>4. LM Studio 雙協定 RESTful API</h2>
+        <p>同時支援 LM Studio 原生 <code>/api/v1/chat</code> 與 OpenAI 相容 <code>/v1/chat/completions</code> 兩種協定：</p>
+        <div class="grid-2">
+          <div class="feature-box">
+            <h4>原生 API：<code>POST /api/v1/chat</code></h4>
+            <pre><code>{
+  "model": "google/gemma-4-e4b",
+  "input": "一句話介紹新北市五股區的在地風貌。",
+  "context_length": 8192,
+  "temperature": 0.7
+}</code></pre>
+            <p>內建 <code>ExtractMessageText()</code> 自動過濾 <code>reasoning</code> 區塊，只擷取最終 <code>message</code> 內容。</p>
+          </div>
+          <div class="feature-box">
+            <h4>OpenAI 相容：<code>POST /v1/chat/completions</code></h4>
+            <pre><code>{
+  "model": "google/gemma-4-e4b",
+  "messages": [
+    { "role": "system", "content": "你是一個運行於 LM Studio 本機推論引擎的專業繁體中文助理。" },
+    { "role": "user", "content": "一句話介紹新北市五股區的在地風貌。" }
+  ],
+  "temperature": 0.7,
+  "stream": false
+}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="gemini" class="card">
+        <h2>5. Google Gemini 雲端 RESTful API</h2>
+        <ul>
+          <li><code>GET /v1beta/models?key=&lt;GEMINI_API_KEY&gt;</code>：列出所有可用模型，下拉選單自動篩選支援 <code>generateContent</code> 的模型。</li>
+          <li><code>POST /v1beta/models/gemini-3.8-flash:generateContent?key=&lt;GEMINI_API_KEY&gt;</code>：送出 <code>contents[].parts[].text</code> 並以 <code>ExtractText()</code> 取出回覆。</li>
+          <li><strong>日誌自動遮罩：</strong><code>GeminiClient.MaskApiKey()</code> 會將 Log 與 <code>RestApiResult.RequestUrl</code> 中的 <code>key=...</code> 自動遮罩為 <code>key=***</code>。</li>
+        </ul>
+      </section>
+
+      <section id="auto-hook" class="card">
+        <h2>6. 機丙第三題「完成出料」自動聯動 LLM</h2>
+        <p>在 <strong>「機丙第三題自動控制 (Step 2)」</strong> 頁籤最下方新增 <code>grpAutoLocalLlm</code> 聯動面板：</p>
+        <div class="grid-2">
+          <div class="feature-box">
+            <h4>介面元件</h4>
+            <ul>
+              <li>複選勾選框：<code>Ollama</code>、<code>AnythingLLM</code>、<code>LM Studio</code>、<code>Gemini</code></li>
+              <li>「出料送出訊息」輸入框（預設文字：<code>完成一個工件</code>）</li>
+              <li>「LLM 回覆訊息」唯讀多行顯示框（附垂直捲軸）</li>
+              <li>三個操作按鈕：<strong>測試送出</strong>、<strong>查看回覆</strong>（彈出歷史視窗）、<strong>清空回覆</strong></li>
+            </ul>
+          </div>
+          <div class="feature-box">
+            <h4>觸發時機與效能設計</h4>
+            <ul>
+              <li>監控 <code>Mech03Snapshot.CompletedCycles</code> 遞增（步序 12 排料後上升 → 步序 13 完成一個工件）。</li>
+              <li>使用 <code>Task.WhenAll(...)</code> 並行呼叫所有已勾選的 LLM，<strong>不阻塞 PLC 輪詢與 WinForms UI</strong>。</li>
+              <li>發生錯誤時以各模型獨立區塊顯示，互不影響其他模型回傳。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="env-security" class="card">
+        <h2>7. .env 金鑰管理與 Git 資安防護</h2>
+        <div class="callout callout-safe">
+          <strong>金鑰零硬編碼驗證：</strong>已透過自動化腳本掃描專案內全部 <strong>33 個 <code>.cs</code> 檔案</strong>（排除 <code>bin/</code>、<code>obj/</code>），確認 <code>AIzaSy</code> 與完整 <code>GEMINI_API_KEY</code> 出現次數皆為 <strong>0 筆</strong>。
+        </div>
+        <pre><code># .gitignore
+.env
+.env.*
+!.env.example
+
+# .env.example（可安全提交至 Git）
+GEMINI_API_KEY=YOUR_API_KEY_HERE</code></pre>
+        <p>
+          <code>GeminiDefaults.LoadApiKey()</code> 會依序讀取：<strong>① 作業系統環境變數 <code>GEMINI_API_KEY</code> → ② 從目前工作目錄與執行檔目錄向上搜尋 8 層 <code>.env</code> 檔案</strong>，並支援忽略註解 <code>#</code>、<code>export</code> 前綴與單／雙引號。
+        </p>
+      </section>
+
+      <section id="testing" class="card">
+        <h2>8. 單元測試與驗證總表</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>測試類別</th>
+              <th>新增測試數</th>
+              <th>驗證重點</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>OllamaClientTests</code></td>
+              <td>6</td>
+              <td><code>SupportedModels</code>、URL 正規化、<code>GET /api/tags</code>、<code>POST /api/generate</code>、<code>POST /api/chat</code>、<code>DELETE</code> 錯誤處理</td>
+            </tr>
+            <tr>
+              <td><code>AnythingLlmClientTests</code></td>
+              <td>4</td>
+              <td>Bearer Header 驗證、<code>/api/v1/auth</code>、<code>/api/v1/workspaces</code>、<code>/api/v1/workspace/{slug}/chat</code>、端點組裝</td>
+            </tr>
+            <tr>
+              <td><code>LmStudioClientTests</code></td>
+              <td>3</td>
+              <td><code>/api/v1/models</code>、原生 <code>/api/v1/chat</code>（過濾 reasoning）、OpenAI 相容 <code>/v1/chat/completions</code></td>
+            </tr>
+            <tr>
+              <td><code>GeminiClientTests</code></td>
+              <td>4</td>
+              <td><code>?key=</code> 自動附加與遮罩、<code>/v1beta/models</code>、<code>:generateContent</code>、<code>.env</code> 解析（註解與引號）</td>
+            </tr>
+          </tbody>
+        </table>
+        <pre><code># 建置與全數單元測試結果（Release）
+dotnet build Fx3uMonitor.slnx -c Release          # 0 警告、0 錯誤
+dotnet test Fx3uMonitor.slnx -c Release --no-build # 88 / 88 通過</code></pre>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    }
+  </script>
+</body>
+</html>

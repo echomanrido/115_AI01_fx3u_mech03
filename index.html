@@ -392,6 +392,8 @@
       <a class="top-link" href="md/stage1_full_archive.html">第一階段 CoT</a>
       <a class="top-link" href="md/stage2_journey.html">第二階段教學</a>
       <a class="top-link" href="md/stage2_full_archive.html">第二階段 CoT</a>
+      <a class="top-link" href="md/stage3_journey.html">第三階段教學</a>
+      <a class="top-link" href="md/stage3_full_archive.html">第三階段 CoT</a>
       <a class="top-link" href="README.md">README.md</a>
       <a class="top-link" href="https://github.com/echomanrido/115_AI01_fx3u_mech03" target="_blank" rel="noopener">GitHub 倉庫 ↗</a>
     </nav>
@@ -403,7 +405,7 @@
       <h1>三菱 PLC FX3U 機台監控、機丙第三題自動控制與 Three.js 3D 數位孿生</h1>
       <p>
         本主頁作為整個專案的統一導覽入口，串接各個開發階段的成果網頁、實機除錯紀錄、AI 完整思考歷程 (CoT) 與技術規格文件。
-        目前已完成 <strong>第一階段與第二階段</strong> 全部開發與實機／模擬驗證，涵蓋 AI 視覺辨識、HTTPS Web Server 遠端監控、FreeCAD 全彩色 3D 實體與 Epson RC+ 7.0 六軸手臂數位孿生續動。
+        目前已完成 <strong>第一、二、三階段</strong> 全部開發與實機／模擬驗證，涵蓋 AI 視覺辨識、HTTPS Web Server 遠端監控、FreeCAD 全彩色 3D 實體、Epson RC+ 7.0 六軸手臂數位孿生續動，以及 <strong>Ollama / AnythingLLM / LM Studio / Google Gemini 多模型 RESTful API 整合</strong>。
       </p>
       <div class="pill-row">
         <span class="pill">💻 C# .NET 10 / WinForms / xUnit</span>
@@ -420,23 +422,23 @@
     <section class="stats-grid">
       <div class="stat-card">
         <div class="stat-label">目前進度</div>
-        <div class="stat-value">第 1～2 階段完成</div>
-        <div class="stat-sub">涵蓋 Step 1～7 全系統虛實整合</div>
+        <div class="stat-value">第 1～3 階段完成</div>
+        <div class="stat-sub">涵蓋 Step 1～8 全系統＋多模型 LLM</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">自動化單元測試</div>
-        <div class="stat-value" style="color: var(--green);">71 / 71 通過</div>
-        <div class="stat-sub">含 HTTPS/WSS、AI 視覺與 Epson 雙視覺遙測</div>
+        <div class="stat-value" style="color: var(--green);">88 / 88 通過</div>
+        <div class="stat-sub">含四大 LLM RESTful API 與 .env 解析</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">實機與模擬迭代</div>
-        <div class="stat-value">29+ 回合</div>
-        <div class="stat-sub">涵蓋感測脈波、FreeCAD、Epson C4 與雙視覺補償</div>
+        <div class="stat-value">39+ 回合</div>
+        <div class="stat-sub">涵蓋 PLC、FreeCAD、Epson C4 與多模型 LLM</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">完整教學與 CoT</div>
-        <div class="stat-value">雙階段歸檔</div>
-        <div class="stat-sub">Stage 1 + Stage 2 教學與 CoT 檔案庫</div>
+        <div class="stat-value">三階段歸檔</div>
+        <div class="stat-sub">Stage 1～3 教學與 CoT 檔案庫</div>
       </div>
     </section>
 
@@ -536,14 +538,28 @@
         </div>
       </article>
 
-      <!-- 第三階段預留 -->
-      <article class="stage-card upcoming">
+      <!-- 第三階段 -->
+      <article class="stage-card active">
         <div class="stage-head">
           <div class="stage-title-group">
-            <h2>第三階段：待擴充（預留階段入口）</h2>
-            <p>後續擴充之進階功能與成果網頁將依序連結於此，維持一致的多階段知識庫架構。</p>
+            <h2>第三階段：RESTful API × Ollama × AnythingLLM × LM Studio × Google Gemini × .env 金鑰安全</h2>
+            <p>建置通用 <code>GET/POST/PUT/DELETE</code> RESTful API 客戶端，整合三大本地端推論引擎與 Google Gemini 雲端模型，於機丙第三題頁籤新增「<strong>完成出料自動通知 LLM</strong>」聯動面板（支援複選、回覆訊息欄與一鍵清空），並完成 <code>.env</code> ＋ <code>.gitignore</code> 金鑰零硬編碼防護。</p>
           </div>
-          <span class="status-badge status-soon">⏳ 即將推出 (Stage 3)</span>
+          <span class="status-badge status-done">✔ 已完成（第三階段）</span>
+        </div>
+
+        <div class="btn-row">
+          <a class="btn btn-primary" href="md/stage3_journey.html">📖 開啟第三階段｜教學簡報版 (stage3_journey.html)</a>
+          <a class="btn btn-dark" href="md/stage3_full_archive.html">🗂️ 開啟第三階段｜完整對話與 CoT 檔案庫 (stage3_full_archive.html)</a>
+        </div>
+
+        <div class="pill-row">
+          <span class="pill">🦙 Ollama (:11434)</span>
+          <span class="pill">📚 AnythingLLM (:3001 Bearer)</span>
+          <span class="pill">🖥️ LM Studio (:1234 Native + OpenAI)</span>
+          <span class="pill">✨ Gemini (v1beta + ?key=)</span>
+          <span class="pill">⚙️ 機丙第三題出料聯動 + 清空回覆</span>
+          <span class="pill">🔒 .env + .gitignore（0 筆硬編碼）</span>
         </div>
       </article>
     </section>
@@ -568,7 +584,7 @@
         <pre># 建置解決方案 (Release)
 dotnet build Fx3uMonitor.slnx -c Release
 
-# 執行全部 71 項 xUnit 單元測試
+# 執行全部 88 項 xUnit 單元測試
 dotnet test Fx3uMonitor.slnx -c Release --no-build
 
 # 啟動 WinForms 主程式（含模擬器物理回饋 &amp; 3D 數位孿生）
