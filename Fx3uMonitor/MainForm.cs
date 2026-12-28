@@ -66,6 +66,64 @@ public partial class MainForm : Form
             }
         };
         _epsonClient.WorkpieceFed += HandleEpsonWorkpieceFed;
+        _epsonClient.TopVisionStateChanged += HandleEpsonTopVisionStateChanged;
+        _epsonClient.VisionResultReceived += HandleEpsonVisionResultReceived;
+    }
+
+    private void HandleEpsonTopVisionStateChanged(bool enabled)
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => HandleEpsonTopVisionStateChanged(enabled)));
+            return;
+        }
+
+        lblEpsonTopVisionBadge.Text = enabled
+            ? "上視覺補償：ON（雙相機全補償）"
+            : "上視覺補償：OFF（僅向上相機底面補償）";
+        lblEpsonTopVisionBadge.ForeColor = enabled
+            ? Color.FromArgb(21, 128, 61)
+            : Color.FromArgb(220, 38, 38);
+    }
+
+    private void HandleEpsonVisionResultReceived(EpsonVisionResult res)
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => HandleEpsonVisionResultReceived(res)));
+            return;
+        }
+
+        string modeDisplay = res.Mode == "TOP_ON" ? "上視覺 ON" : "上視覺 OFF";
+        var item = new ListViewItem(res.Timestamp.ToString("HH:mm:ss"));
+        item.SubItems.Add(modeDisplay);
+        item.SubItems.Add(res.Workpiece);
+        item.SubItems.Add($"{res.InDx:+0.0;-0.0},{res.InDy:+0.0;-0.0},{res.InDu:+0.0;-0.0}°");
+        item.SubItems.Add($"{res.PickDx:+0.0;-0.0},{res.PickDy:+0.0;-0.0},{res.PickDu:+0.0;-0.0}°");
+        item.SubItems.Add($"{res.FixDx:+0.0;-0.0},{res.FixDy:+0.0;-0.0},{res.FixDu:+0.0;-0.0}°");
+        item.SubItems.Add($"{res.ErrDist:0.00}mm / {res.ErrDu:+0.00;-0.00}°");
+        item.SubItems.Add(res.Judgment);
+
+        if (res.Judgment == "PASS")
+        {
+            item.BackColor = Color.FromArgb(220, 252, 231);
+            item.ForeColor = Color.FromArgb(21, 128, 61);
+        }
+        else
+        {
+            item.BackColor = Color.FromArgb(254, 226, 226);
+            item.ForeColor = Color.FromArgb(185, 28, 28);
+        }
+
+        lvwEpsonVisionResults.Items.Insert(0, item);
+        if (lvwEpsonVisionResults.Items.Count > 50)
+        {
+            lvwEpsonVisionResults.Items.RemoveAt(lvwEpsonVisionResults.Items.Count - 1);
+        }
+
+        AppendLog($"[Epson 視覺結果] {modeDisplay} | {res.Workpiece} | 最終誤差 Dist={res.ErrDist:0.00}mm, dU={res.ErrDu:+0.00;-0.00}° → {res.Judgment}");
     }
 
     private void UpdateEpsonUiState(bool connected, string info)
@@ -90,6 +148,9 @@ public partial class MainForm : Form
         btnEpsonSilverRight.Enabled = connected;
         btnEpsonFeedAll.Enabled = connected;
         btnEpsonHome.Enabled = connected;
+        btnEpsonVisOn.Enabled = connected;
+        btnEpsonVisOff.Enabled = connected;
+        btnEpsonVisCompare.Enabled = connected;
     }
 
     private async void BtnEpsonConnect_Click(object? sender, EventArgs e)

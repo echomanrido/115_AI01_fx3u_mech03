@@ -1,12 +1,35 @@
+using System.Globalization;
 using System.Net.Sockets;
 using System.Text;
 
 namespace Fx3uMonitor.Epson;
 
 /// <summary>
+/// Epson RC+ 7.0 雙視覺三變異檢測結果封包（來自 VIS_RESULT:...）。
+/// </summary>
+public sealed record EpsonVisionResult(
+    string Mode,
+    string Workpiece,
+    double InDx,
+    double InDy,
+    double InDu,
+    double PickDx,
+    double PickDy,
+    double PickDu,
+    double FixDx,
+    double FixDy,
+    double FixDu,
+    double ErrDx,
+    double ErrDy,
+    double ErrDist,
+    double ErrDu,
+    string Judgment,
+    DateTimeOffset Timestamp);
+
+/// <summary>
 /// Epson RC+ 7.0 (SPEL+ Port #201 TCP/IP Server) 異步連線客戶端。
-/// 負責發送抓取與擺放指令（YELLOW_LEFT / YELLOW_RIGHT / SILVER_LEFT / SILVER_RIGHT / ALL / HOME / STATUS），
-/// 並在手臂將工件放入機丙第三題入料倉後接收 DONE:&lt;TYPE&gt; 通知事件。
+/// 負責發送抓取與擺放指令（YELLOW_LEFT / YELLOW_RIGHT / SILVER_LEFT / SILVER_RIGHT / ALL / HOME / VIS_ON / VIS_OFF / VIS_COMPARE / STATUS），
+/// 並在手臂將工件放入機丙第三題入料倉後接收 DONE:&lt;TYPE&gt; 與 VIS_RESULT:... 視覺精度檢測通知事件。
 /// </summary>
 public sealed class EpsonRcClient : IDisposable
 {
@@ -33,6 +56,16 @@ public sealed class EpsonRcClient : IDisposable
     /// (material: "plastic"|"metal", notchSide: "left"|"right", rawToken: "YELLOW_LEFT"|...)
     /// </summary>
     public event Action<string, string, string>? WorkpieceFed;
+
+    /// <summary>
+    /// 當 Epson RC+ 7.0 回傳上視覺補償開關狀態（VIS_STATE:ON/OFF 或 DONE:VIS_ON/OFF）時觸發。
+    /// </summary>
+    public event Action<bool>? TopVisionStateChanged;
+
+    /// <summary>
+    /// 當 Epson RC+ 7.0 完成一次雙視覺三變異檢測與入料/貼合時觸發。
+    /// </summary>
+    public event Action<EpsonVisionResult>? VisionResultReceived;
 
     public event Action<string>? RawLineReceived;
 
@@ -194,6 +227,111 @@ public sealed class EpsonRcClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// 解析 Epson RC+ 7.0 回傳的上視覺補償開關狀態（VIS_STATE:ON/OFF 或 DONE:VIS_ON/OFF）。
+    /// </summary>
+    public static bool TryParseTopVisionState(string line, out bool enabled)
+    {
+        enabled = false;
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return false;
+        }
+
+        string trimmed = line.Trim().ToUpperInvariant();
+        if (trimmed is "VIS_STATE:ON" or "DONE:VIS_ON")
+        {
+            enabled = true;
+            return true;
+        }
+
+        if (trimmed is "VIS_STATE:OFF" or "DONE:VIS_OFF")
+        {
+            enabled = false;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 解析 Epson RC+ 7.0 回傳的雙視覺三變異檢測結果：
+    /// VIS_RESULT:&lt;MODE&gt;|&lt;WORKPIECE&gt;|&lt;IN_X,Y,U&gt;|&lt;PICK_X,Y,U&gt;|&lt;FIX_X,Y,U&gt;|&lt;ERR_X,Y,DIST,U&gt;|&lt;PASS|NG&gt;
+    /// </summary>
+    public static bool TryParseVisionResult(string line, out EpsonVisionResult result)
+    {
+        result = null!;
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return false;
+        }
+
+        string trimmed = line.Trim();
+        const string prefix = "VIS_RESULT:";
+        if (!trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string payload = trimmed[prefix.Length..];
+        string[] parts = payload.Split('|');
+        if (parts.Length < 7)
+        {
+            return false;
+        }
+
+        static bool TryParseVector(string text, int expectedCount, out double[] values)
+        {
+            values = Array.Empty<double>();
+            string[] tokens = text.Split(',');
+            if (tokens.Length < expectedCount)
+            {
+                return false;
+            }
+
+            var parsed = new double[expectedCount];
+            for (int i = 0; i < expectedCount; i++)
+            {
+                if (!double.TryParse(tokens[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed[i]))
+                {
+                    return false;
+                }
+            }
+
+            values = parsed;
+            return true;
+        }
+
+        if (!TryParseVector(parts[2], 3, out double[] inVec) ||
+            !TryParseVector(parts[3], 3, out double[] pickVec) ||
+            !TryParseVector(parts[4], 3, out double[] fixVec) ||
+            !TryParseVector(parts[5], 4, out double[] errVec))
+        {
+            return false;
+        }
+
+        result = new EpsonVisionResult(
+            Mode: parts[0].Trim().ToUpperInvariant(),
+            Workpiece: parts[1].Trim().ToUpperInvariant(),
+            InDx: inVec[0],
+            InDy: inVec[1],
+            InDu: inVec[2],
+            PickDx: pickVec[0],
+            PickDy: pickVec[1],
+            PickDu: pickVec[2],
+            FixDx: fixVec[0],
+            FixDy: fixVec[1],
+            FixDu: fixVec[2],
+            ErrDx: errVec[0],
+            ErrDy: errVec[1],
+            ErrDist: errVec[2],
+            ErrDu: errVec[3],
+            Judgment: parts[6].Trim().ToUpperInvariant(),
+            Timestamp: DateTimeOffset.Now);
+
+        return true;
+    }
+
     private async Task ReceiveLoopAsync(NetworkStream stream, CancellationToken cancellationToken)
     {
         try
@@ -215,6 +353,16 @@ public sealed class EpsonRcClient : IDisposable
 
                 LogEmitted?.Invoke($"[Epson RX] {trimmed}");
                 RawLineReceived?.Invoke(trimmed);
+
+                if (TryParseTopVisionState(trimmed, out bool topVisionEnabled))
+                {
+                    TopVisionStateChanged?.Invoke(topVisionEnabled);
+                }
+
+                if (TryParseVisionResult(trimmed, out EpsonVisionResult visionResult))
+                {
+                    VisionResultReceived?.Invoke(visionResult);
+                }
 
                 if (TryParseFedWorkpiece(trimmed, out string material, out string notchSide, out string token))
                 {

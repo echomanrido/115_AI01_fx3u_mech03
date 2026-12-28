@@ -73,4 +73,36 @@ public class EpsonRcClientTests
             listener.Stop();
         }
     }
+
+    [Theory]
+    [InlineData("VIS_STATE:ON", true, true)]
+    [InlineData("VIS_STATE:OFF", true, false)]
+    [InlineData("DONE:VIS_ON", true, true)]
+    [InlineData("DONE:VIS_OFF", true, false)]
+    [InlineData("DONE:HOME", false, false)]
+    public void TryParseTopVisionState_ParsesExpectedFlag(string line, bool expectedOk, bool expectedEnabled)
+    {
+        bool ok = EpsonRcClient.TryParseTopVisionState(line, out bool enabled);
+        Assert.Equal(expectedOk, ok);
+        Assert.Equal(expectedEnabled, enabled);
+    }
+
+    [Fact]
+    public void TryParseVisionResult_ParsesFullTelemetryPacket()
+    {
+        const string line = "VIS_RESULT:TOP_ON|YELLOW_LEFT|4.20,-3.10,3.50|-5.40,2.80,-2.10|5.80,3.40,4.10|0.02,-0.01,0.02,0.03|PASS";
+        bool ok = EpsonRcClient.TryParseVisionResult(line, out EpsonVisionResult res);
+
+        Assert.True(ok);
+        Assert.Equal("TOP_ON", res.Mode);
+        Assert.Equal("YELLOW_LEFT", res.Workpiece);
+        Assert.Equal(4.20, res.InDx, 2);
+        Assert.Equal(-3.10, res.InDy, 2);
+        Assert.Equal(3.50, res.InDu, 2);
+        Assert.Equal(-5.40, res.PickDx, 2);
+        Assert.Equal(5.80, res.FixDx, 2);
+        Assert.Equal(0.02, res.ErrDist, 2);
+        Assert.Equal(0.03, res.ErrDu, 2);
+        Assert.Equal("PASS", res.Judgment);
+    }
 }

@@ -52,6 +52,12 @@ partial class MainForm
     private Button btnEpsonSilverRight = null!;
     private Button btnEpsonFeedAll = null!;
     private Button btnEpsonHome = null!;
+    private Button btnEpsonVisOn = null!;
+    private Button btnEpsonVisOff = null!;
+    private Button btnEpsonVisCompare = null!;
+    private Button btnEpsonVisClear = null!;
+    private Label lblEpsonTopVisionBadge = null!;
+    private ListView lvwEpsonVisionResults = null!;
 
     // ===== 頁籤 4：Web Server (HTTPS 網路連線) =====
     private NumericUpDown nudWebHttpPort = null!;
@@ -1619,10 +1625,11 @@ partial class MainForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             BackColor = Color.FromArgb(241, 245, 249)
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 145F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 128F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 152F));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         // 上方：Epson RC+ 7.0 TCP/IP 連線列
@@ -1631,17 +1638,17 @@ partial class MainForm
             Text = "Epson RC+ 7.0 (MechatronicsC3_C4) TCP/IP 連線設定",
             Dock = DockStyle.Fill,
             BackColor = Color.White,
-            Padding = new Padding(12),
+            Padding = new Padding(10, 6, 10, 6),
             Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
         };
 
         var connFlow = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 40,
+            Height = 36,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            Padding = new Padding(0, 4, 0, 0)
+            Padding = new Padding(0, 2, 0, 0)
         };
 
         var lblHost = new Label { Text = "IP 位址：", AutoSize = true, Margin = new Padding(0, 6, 4, 0), Font = new Font("Microsoft JhengHei UI", 9F) };
@@ -1653,7 +1660,7 @@ partial class MainForm
         btnEpsonConnect = new Button
         {
             Text = "連線 Epson RC+ 7.0",
-            Size = new Size(165, 30),
+            Size = new Size(165, 28),
             Margin = new Padding(0, 0, 14, 0),
             BackColor = Color.FromArgb(37, 99, 235),
             ForeColor = Color.White,
@@ -1679,10 +1686,10 @@ partial class MainForm
         {
             Text = "當 Epson C4 將工件放入入料倉後，自動同步至 3D 入料槽並觸發 C# / 數位孿生繼續動作",
             Dock = DockStyle.Top,
-            Height = 28,
+            Height = 26,
             Checked = true,
             ForeColor = Color.FromArgb(21, 128, 61),
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold)
         };
 
         lblEpsonLastFed = new Label
@@ -1697,36 +1704,36 @@ partial class MainForm
         grpConn.Controls.Add(chkEpsonAutoContinue);
         grpConn.Controls.Add(connFlow);
 
-        // 下方：C4 機械手臂抓取入料指令與數位孿生續動測試
+        // 中段：C4 機械手臂抓取入料指令與離線模擬驗證
         var grpCmd = new GroupBox
         {
-            Text = "C4 手臂抓取工件放入機丙第三題入料倉（黃色塑膠／銀色金屬 · 朝左／朝右）",
+            Text = "C4 手臂抓取工件放入機丙第三題入料倉（內建雙視覺三變異檢測：來料變異 → 向上相機吸偏量測 → 入料倉補償）",
             Dock = DockStyle.Fill,
             BackColor = Color.White,
-            Padding = new Padding(12),
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold)
+            Padding = new Padding(10, 4, 10, 4),
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold)
         };
 
         var cmdFlow = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 120,
+            Height = 86,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = true,
-            Padding = new Padding(0, 8, 0, 0)
+            Padding = new Padding(0, 4, 0, 0)
         };
 
-        Button MakeEpsonBtn(string text, Color bg, string cmd)
+        Button MakeEpsonBtn(string text, Color bg, string cmd, int width = 225, int height = 36)
         {
             var b = new Button
             {
                 Text = text,
-                Size = new Size(225, 42),
-                Margin = new Padding(0, 0, 10, 10),
+                Size = new Size(width, height),
+                Margin = new Padding(0, 0, 8, 6),
                 BackColor = bg,
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
+                Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
                 Cursor = Cursors.Hand,
                 Enabled = false
             };
@@ -1752,14 +1759,14 @@ partial class MainForm
         {
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.LeftToRight,
-            Padding = new Padding(0, 10, 0, 0)
+            Padding = new Padding(0, 4, 0, 0)
         };
 
         var lblSimTitle = new Label
         {
-            Text = "離線模擬驗證（未開 RC+ 7.0 時直接測試「入料倉有工件 → 數位孿生續動」）：",
+            Text = "離線模擬驗證：",
             AutoSize = true,
-            Margin = new Padding(0, 8, 10, 0),
+            Margin = new Padding(0, 6, 8, 0),
             ForeColor = Color.FromArgb(100, 116, 139),
             Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular)
         };
@@ -1767,12 +1774,12 @@ partial class MainForm
         var btnSimYellow = new Button
         {
             Text = "模擬投入：黃色塑膠(朝左) + 續動",
-            Size = new Size(220, 32),
+            Size = new Size(215, 28),
             Margin = new Padding(0, 0, 8, 0),
             BackColor = Color.FromArgb(217, 119, 6),
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold),
             Cursor = Cursors.Hand
         };
         btnSimYellow.FlatAppearance.BorderSize = 0;
@@ -1781,11 +1788,11 @@ partial class MainForm
         var btnSimSilver = new Button
         {
             Text = "模擬投入：銀色金屬(朝右) + 續動",
-            Size = new Size(220, 32),
+            Size = new Size(215, 28),
             BackColor = Color.FromArgb(71, 85, 105),
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold),
             Cursor = Cursors.Hand
         };
         btnSimSilver.FlatAppearance.BorderSize = 0;
@@ -1796,8 +1803,79 @@ partial class MainForm
         grpCmd.Controls.Add(simRow);
         grpCmd.Controls.Add(cmdFlow);
 
+        // 下方：雙視覺補償控制與同組三變異 A/B 精度對比看板
+        var grpVision = new GroupBox
+        {
+            Text = "雙視覺補償開關與同組三變異 A/B 精度對比看板（PASS 標準：距離 ≤ 0.50 mm 且 角度 ≤ 0.50°）",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(10, 6, 10, 6),
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold)
+        };
+
+        var visToolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 40,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(0, 2, 0, 0)
+        };
+
+        btnEpsonVisOn = MakeEpsonBtn("🟢 上視覺補償 ON", Color.FromArgb(22, 163, 74), "VIS_ON", width: 155, height: 32);
+        btnEpsonVisOff = MakeEpsonBtn("🔴 上視覺補償 OFF", Color.FromArgb(220, 38, 38), "VIS_OFF", width: 155, height: 32);
+        btnEpsonVisCompare = MakeEpsonBtn("⚖️ 同組三變異 A/B 精度對比", Color.FromArgb(124, 58, 237), "VIS_COMPARE", width: 225, height: 32);
+
+        btnEpsonVisClear = new Button
+        {
+            Text = "🧹 清除紀錄",
+            Size = new Size(105, 32),
+            Margin = new Padding(0, 0, 12, 0),
+            BackColor = Color.FromArgb(100, 116, 139),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnEpsonVisClear.FlatAppearance.BorderSize = 0;
+        btnEpsonVisClear.Click += (_, _) => lvwEpsonVisionResults.Items.Clear();
+
+        lblEpsonTopVisionBadge = new Label
+        {
+            Text = "上視覺補償：ON（雙相機全補償）",
+            AutoSize = true,
+            Margin = new Padding(4, 7, 0, 0),
+            ForeColor = Color.FromArgb(21, 128, 61),
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold)
+        };
+
+        visToolbar.Controls.AddRange([
+            btnEpsonVisOn, btnEpsonVisOff, btnEpsonVisCompare, btnEpsonVisClear, lblEpsonTopVisionBadge
+        ]);
+
+        lvwEpsonVisionResults = new ListView
+        {
+            Dock = DockStyle.Fill,
+            View = View.Details,
+            FullRowSelect = true,
+            GridLines = true,
+            Font = new Font("Consolas", 9F, FontStyle.Regular)
+        };
+        lvwEpsonVisionResults.Columns.Add("時間", 78);
+        lvwEpsonVisionResults.Columns.Add("上視覺模式", 108);
+        lvwEpsonVisionResults.Columns.Add("工件", 112);
+        lvwEpsonVisionResults.Columns.Add("1.來料變異 (X,Y,U)", 155);
+        lvwEpsonVisionResults.Columns.Add("2.吸嘴吸偏 (X,Y,U)", 155);
+        lvwEpsonVisionResults.Columns.Add("3.目標變異 (X,Y,U)", 155);
+        lvwEpsonVisionResults.Columns.Add("最終誤差 (Dist / dU)", 155);
+        lvwEpsonVisionResults.Columns.Add("判定", 64);
+
+        grpVision.Controls.Add(lvwEpsonVisionResults);
+        grpVision.Controls.Add(visToolbar);
+
         root.Controls.Add(grpConn, 0, 0);
         root.Controls.Add(grpCmd, 0, 1);
+        root.Controls.Add(grpVision, 0, 2);
         tabEpson.Controls.Add(root);
     }
 }
