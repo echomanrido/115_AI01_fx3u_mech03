@@ -176,7 +176,19 @@ partial class MainForm
 
     private GroupBox grpAutoSensors = null!;
     private TableLayoutPanel tblAutoSensors = null!;
-    private readonly IndicatorLamp[] _autoSensorLamps = new IndicatorLamp[9]; // X0~X7 + X10
+    private readonly IndicatorLamp[] _autoSensorLamps = new IndicatorLamp[9];
+
+    // ===== 頁籤 2 下方：本地端模型聯動 (完成出料自動送出) =====
+    private GroupBox grpAutoLocalLlm = null!;
+    private CheckBox chkAutoLlmOllama = null!;
+    private CheckBox chkAutoLlmAnythingLlm = null!;
+    private CheckBox chkAutoLlmLmStudio = null!;
+    private TextBox txtAutoLlmMessage = null!;
+    private TextBox txtAutoLlmReply = null!;
+    private Button btnAutoLlmTestSend = null!;
+    private Button btnAutoLlmShowReply = null!;
+    private Button btnAutoLlmClearReply = null!;
+    private Label lblAutoLlmStatus = null!; // X0~X7 + X10
 
     // ===== 底部共用通訊紀錄區 =====
     private GroupBox grpLog = null!;
@@ -787,11 +799,12 @@ partial class MainForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2
+            RowCount = 3
         };
         autoRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        autoRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 76F));
-        autoRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 24F));
+        autoRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 74F));
+        autoRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 26F));
+        autoRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 158F));
 
         // 上半部：左（控制與面板） + 右（狀態與步序）
         var upperSplit = new TableLayoutPanel
@@ -1214,8 +1227,186 @@ partial class MainForm
 
         grpAutoSensors.Controls.Add(tblAutoSensors);
 
+        // ===== 最下方：本地端模型聯動 (完成出料動作自動送出訊息給 LLM) =====
+        grpAutoLocalLlm = new GroupBox
+        {
+            Text = "本地端模型聯動（勾選後，完成出料動作會自動送出訊息給指定的 LLM）",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 6, 0, 0),
+            Padding = new Padding(8, 4, 8, 4),
+            BackColor = Color.White,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        var llmLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3
+        };
+        llmLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+        llmLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        llmLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        var llmCheckRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+
+        chkAutoLlmOllama = new CheckBox
+        {
+            Text = "Ollama",
+            AutoSize = true,
+            Margin = new Padding(0, 4, 16, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        chkAutoLlmAnythingLlm = new CheckBox
+        {
+            Text = "AnythingLLM",
+            AutoSize = true,
+            Margin = new Padding(0, 4, 16, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        chkAutoLlmLmStudio = new CheckBox
+        {
+            Text = "LM Studio",
+            AutoSize = true,
+            Margin = new Padding(0, 4, 20, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        lblAutoLlmStatus = new Label
+        {
+            Text = "狀態：未勾選啟用任何本地端模型",
+            AutoSize = true,
+            Margin = new Padding(0, 5, 0, 0),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Regular)
+        };
+        llmCheckRow.Controls.AddRange([chkAutoLlmOllama, chkAutoLlmAnythingLlm, chkAutoLlmLmStudio, lblAutoLlmStatus]);
+
+        var llmMsgRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 5,
+            RowCount = 1,
+            Margin = new Padding(0)
+        };
+        llmMsgRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 102F));
+        llmMsgRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        llmMsgRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
+        llmMsgRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
+        llmMsgRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
+
+        var lblAutoLlmMsg = new Label
+        {
+            Text = "出料送出訊息：",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        txtAutoLlmMessage = new TextBox
+        {
+            Text = "完成一個工件",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 4, 8, 4),
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Regular)
+        };
+        btnAutoLlmTestSend = new Button
+        {
+            Text = "測試送出",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 3, 6, 3),
+            BackColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAutoLlmTestSend.FlatAppearance.BorderSize = 0;
+        btnAutoLlmTestSend.Click += BtnAutoLlmTestSend_Click;
+
+        btnAutoLlmShowReply = new Button
+        {
+            Text = "查看回覆",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 3, 6, 3),
+            BackColor = Color.FromArgb(100, 116, 139),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAutoLlmShowReply.FlatAppearance.BorderSize = 0;
+        btnAutoLlmShowReply.Click += BtnAutoLlmShowReply_Click;
+
+        btnAutoLlmClearReply = new Button
+        {
+            Text = "清空回覆",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 3, 0, 3),
+            BackColor = Color.FromArgb(220, 38, 38),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnAutoLlmClearReply.FlatAppearance.BorderSize = 0;
+        btnAutoLlmClearReply.Click += (_, _) =>
+        {
+            txtAutoLlmReply.Clear();
+            _autoLlmReplyHistory.Clear();
+            lblAutoLlmStatus.Text = "狀態：已清空回覆訊息";
+            lblAutoLlmStatus.ForeColor = Color.FromArgb(100, 116, 139);
+        };
+
+        llmMsgRow.Controls.Add(lblAutoLlmMsg, 0, 0);
+        llmMsgRow.Controls.Add(txtAutoLlmMessage, 1, 0);
+        llmMsgRow.Controls.Add(btnAutoLlmTestSend, 2, 0);
+        llmMsgRow.Controls.Add(btnAutoLlmShowReply, 3, 0);
+        llmMsgRow.Controls.Add(btnAutoLlmClearReply, 4, 0);
+
+        var llmReplyRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0, 2, 0, 0)
+        };
+        llmReplyRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 102F));
+        llmReplyRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+        var lblAutoLlmReply = new Label
+        {
+            Text = "LLM 回覆訊息：",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.TopLeft,
+            Padding = new Padding(0, 6, 0, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        txtAutoLlmReply = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            Margin = new Padding(0, 2, 0, 2),
+            BackColor = Color.FromArgb(248, 250, 252),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        llmReplyRow.Controls.Add(lblAutoLlmReply, 0, 0);
+        llmReplyRow.Controls.Add(txtAutoLlmReply, 1, 0);
+
+        llmLayout.Controls.Add(llmCheckRow, 0, 0);
+        llmLayout.Controls.Add(llmMsgRow, 0, 1);
+        llmLayout.Controls.Add(llmReplyRow, 0, 2);
+        grpAutoLocalLlm.Controls.Add(llmLayout);
+
         autoRoot.Controls.Add(upperSplit, 0, 0);
         autoRoot.Controls.Add(grpAutoSensors, 0, 1);
+        autoRoot.Controls.Add(grpAutoLocalLlm, 0, 2);
         tabAuto.Controls.Add(autoRoot);
     }
 

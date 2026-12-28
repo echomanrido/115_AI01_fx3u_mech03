@@ -54,6 +54,10 @@ public partial class MainForm : Form
     // ===== LM Studio RESTful API 客戶端 =====
     private readonly LmStudioClient _lmStudioClient = new();
 
+    // ===== 機丙第三題完成出料 → 本地端 LLM 通知狀態 =====
+    private int _lastNotifiedCompletedCycles;
+    private readonly List<string> _autoLlmReplyHistory = [];
+
     public MainForm()
     {
         InitializeComponent();
@@ -2325,6 +2329,188 @@ public partial class MainForm : Form
         {
             _lastLoggedAutoState = snapshot.State;
             AppendLog($"[狀態切換] {snapshot.StateDisplayName} — {snapshot.StatusMessage}");
+        }
+
+        if (snapshot.CompletedCycles < _lastNotifiedCompletedCycles)
+        {
+            _lastNotifiedCompletedCycles = snapshot.CompletedCycles;
+        }
+        else if (snapshot.CompletedCycles > _lastNotifiedCompletedCycles)
+        {
+            _lastNotifiedCompletedCycles = snapshot.CompletedCycles;
+            _ = NotifyLocalLlmsOnDischargeAsync(isManualTest: false);
+        }
+    }
+
+    private async void BtnAutoLlmTestSend_Click(object? sender, EventArgs e)
+    {
+        await NotifyLocalLlmsOnDischargeAsync(isManualTest: true);
+    }
+
+    private void BtnAutoLlmShowReply_Click(object? sender, EventArgs e)
+    {
+        string content = _autoLlmReplyHistory.Count == 0
+            ? "尚無本地端 LLM 回覆紀錄。"
+            : string.Join(Environment.NewLine + new string('─', 48) + Environment.NewLine, _autoLlmReplyHistory);
+
+        using var dlg = new Form
+        {
+            Text = "本地端模型出料通知回覆紀錄",
+            Size = new Size(680, 440),
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Color.White
+        };
+        var txt = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Regular),
+            Text = content
+        };
+        dlg.Controls.Add(txt);
+        dlg.ShowDialog(this);
+    }
+
+    private async Task NotifyLocalLlmsOnDischargeAsync(bool isManualTest)
+    {
+        bool useOllama = chkAutoLlmOllama.Checked;
+        bool useAnythingLlm = chkAutoLlmAnythingLlm.Checked;
+        bool useLmStudio = chkAutoLlmLmStudio.Checked;
+
+        if (!useOllama && !useAnythingLlm && !useLmStudio)
+        {
+            if (isManualTest)
+            {
+                lblAutoLlmStatus.Text = "狀態：請先勾選至少一個本地端模型（Ollama / AnythingLLM / LM Studio）";
+                lblAutoLlmStatus.ForeColor = Color.FromArgb(180, 83, 9);
+            }
+            return;
+        }
+
+        string message = string.IsNullOrWhiteSpace(txtAutoLlmMessage.Text)
+            ? "完成一個工件"
+            : txtAutoLlmMessage.Text.Trim();
+
+        string triggerLabel = isManualTest ? "手動測試" : $"完成出料（第 {_lastNotifiedCompletedCycles} 件）";
+        lblAutoLlmStatus.Text = $"狀態：{triggerLabel}，正在送出至已勾選 LLM…";
+        lblAutoLlmStatus.ForeColor = Color.FromArgb(37, 99, 235);
+        txtAutoLlmReply.Text = $"等待 LLM 回覆中…（{triggerLabel}）";
+        AppendLog($"[本地端 LLM] {triggerLabel} → 送出訊息：「{message}」");
+
+        var tasks = new List<Task<string>>();
+
+        if (useOllama)
+        {
+            string ollamaUrl = txtOllamaBaseUrl.Text.Trim();
+            string ollamaModel = string.IsNullOrWhiteSpace(cboOllamaModel.Text)
+                ? OllamaApiDefaults.DefaultModel
+                : cboOllamaModel.Text.Trim();
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    _ollamaClient.SetBaseUrl(ollamaUrl);
+                    var req = new OllamaChatRequest
+                    {
+                        Model = ollamaModel,
+                        Messages = [new OllamaChatMessage { Role = "user", Content = message }],
+                        Stream = false
+                    };
+                    RestApiResult<OllamaChatResponse> res = await _ollamaClient.ChatAsync(req);
+                    return res.IsSuccess
+                        ? $"[Ollama / {ollamaModel}] ({res.ElapsedMs} ms)\r\n{res.Data?.Message?.Content ?? string.Empty}"
+                        : $"[Ollama / 失敗] {res.ErrorMessage}";
+                }
+                catch (Exception ex)
+                {
+                    return $"[Ollama / 例外] {ex.Message}";
+                }
+            }));
+        }
+
+        if (useAnythingLlm)
+        {
+            string anyUrl = txtAnyLlmBaseUrl.Text.Trim();
+            string anyKey = txtAnyLlmApiKey.Text.Trim();
+            string anyWs = string.IsNullOrWhiteSpace(cboAnyLlmWorkspace.Text)
+                ? AnythingLlmDefaults.DefaultWorkspace
+                : cboAnyLlmWorkspace.Text.Trim();
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    _anythingLlmClient.Configure(anyUrl, anyKey);
+                    var req = new AnythingLlmChatRequest { Message = message, Mode = "chat" };
+                    RestApiResult<AnythingLlmChatResponse> res = await _anythingLlmClient.ChatAsync(anyWs, req);
+                    return res.IsSuccess
+                        ? $"[AnythingLLM / {anyWs}] ({res.ElapsedMs} ms)\r\n{res.Data?.TextResponse ?? string.Empty}"
+                        : $"[AnythingLLM / 失敗] {res.ErrorMessage}";
+                }
+                catch (Exception ex)
+                {
+                    return $"[AnythingLLM / 例外] {ex.Message}";
+                }
+            }));
+        }
+
+        if (useLmStudio)
+        {
+            string lmUrl = txtLmStudioBaseUrl.Text.Trim();
+            string lmModel = string.IsNullOrWhiteSpace(cboLmStudioModel.Text)
+                ? LmStudioDefaults.DefaultModel
+                : cboLmStudioModel.Text.Trim();
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    _lmStudioClient.SetBaseUrl(lmUrl);
+                    var req = new LmStudioChatCompletionsRequest
+                    {
+                        Model = lmModel,
+                        Messages = [new LmStudioChatMessage { Role = "user", Content = message }],
+                        Temperature = 0.7,
+                        Stream = false
+                    };
+                    RestApiResult<LmStudioChatCompletionsResponse> res = await _lmStudioClient.ChatCompletionsAsync(req);
+                    return res.IsSuccess
+                        ? $"[LM Studio / {lmModel}] ({res.ElapsedMs} ms)\r\n{res.Data?.ExtractAssistantText() ?? string.Empty}"
+                        : $"[LM Studio / 失敗] {res.ErrorMessage}";
+                }
+                catch (Exception ex)
+                {
+                    return $"[LM Studio / 例外] {ex.Message}";
+                }
+            }));
+        }
+
+        string[] results = await Task.WhenAll(tasks);
+        string entry = $"[{DateTime.Now:HH:mm:ss}] {triggerLabel}｜訊息：「{message}」\r\n" +
+                       string.Join("\r\n\r\n", results);
+
+        _autoLlmReplyHistory.Insert(0, entry);
+        if (_autoLlmReplyHistory.Count > 30)
+        {
+            _autoLlmReplyHistory.RemoveAt(_autoLlmReplyHistory.Count - 1);
+        }
+
+        bool anyFailed = results.Any(r => r.Contains("失敗]") || r.Contains("例外]"));
+        if (!IsDisposed)
+        {
+            txtAutoLlmReply.Text = string.Join("\r\n\r\n", results);
+            lblAutoLlmStatus.Text = anyFailed
+                ? $"狀態：{triggerLabel} 已送出，但部分模型回傳錯誤（點「查看回覆」檢視）"
+                : $"狀態：{triggerLabel} 已成功通知 {results.Length} 個模型（點「查看回覆」檢視）";
+            lblAutoLlmStatus.ForeColor = anyFailed
+                ? Color.FromArgb(220, 38, 38)
+                : Color.FromArgb(21, 128, 61);
+        }
+
+        foreach (string r in results)
+        {
+            string firstLine = r.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? r;
+            AppendLog($"[本地端 LLM 回覆] {firstLine}");
         }
     }
 
