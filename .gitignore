@@ -57,3 +57,8 @@ $RECYCLE.BIN/
 
 ## LocalPilot AI cache
 .localpilot/
+
+## Environment secrets
+.env
+.env.*
+!.env.example

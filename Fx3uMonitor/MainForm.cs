@@ -4,6 +4,7 @@ using Fx3uMonitor.AnythingLlm;
 using Fx3uMonitor.Automation;
 using Fx3uMonitor.DigitalTwin;
 using Fx3uMonitor.Epson;
+using Fx3uMonitor.Gemini;
 using Fx3uMonitor.LmStudio;
 using Fx3uMonitor.Ollama;
 using Fx3uMonitor.Plc;
@@ -54,6 +55,9 @@ public partial class MainForm : Form
     // ===== LM Studio RESTful API 客戶端 =====
     private readonly LmStudioClient _lmStudioClient = new();
 
+    // ===== Google Gemini RESTful API 客戶端 =====
+    private readonly GeminiClient _geminiClient = new();
+
     // ===== 機丙第三題完成出料 → 本地端 LLM 通知狀態 =====
     private int _lastNotifiedCompletedCycles;
     private readonly List<string> _autoLlmReplyHistory = [];
@@ -68,6 +72,144 @@ public partial class MainForm : Form
         InitOllamaClientEvents();
         InitAnythingLlmClientEvents();
         InitLmStudioClientEvents();
+        InitGeminiClientEvents();
+    }
+
+    private void InitGeminiClientEvents()
+    {
+        _geminiClient.LogEmitted += AppendLog;
+        cboGeminiModel.SelectedIndexChanged += (_, _) =>
+        {
+            if (cboGeminiEndpoint.Text.Contains(":generateContent", StringComparison.OrdinalIgnoreCase))
+            {
+                cboGeminiEndpoint.Text = GeminiDefaults.BuildGenerateContentEndpoint(cboGeminiModel.Text);
+            }
+        };
+    }
+
+    private void BtnGeminiPresetModels_Click(object? sender, EventArgs e)
+    {
+        cboGeminiMethod.SelectedItem = "GET";
+        cboGeminiEndpoint.Text = GeminiDefaults.ModelsEndpoint;
+        txtGeminiRequestBody.Text = string.Empty;
+    }
+
+    private void BtnGeminiPresetGenerate_Click(object? sender, EventArgs e)
+    {
+        cboGeminiMethod.SelectedItem = "POST";
+        cboGeminiEndpoint.Text = GeminiDefaults.BuildGenerateContentEndpoint(cboGeminiModel.Text);
+        txtGeminiRequestBody.Text = GeminiDefaults.ToPrettyJson(GeminiDefaults.CreateSampleGenerateRequest());
+    }
+
+    private async void BtnGeminiSend_Click(object? sender, EventArgs e)
+    {
+        string baseUrl = txtGeminiBaseUrl.Text.Trim();
+        string apiKey = txtGeminiApiKey.Text.Trim();
+        string endpoint = cboGeminiEndpoint.Text.Trim();
+        string methodText = cboGeminiMethod.SelectedItem?.ToString() ?? "GET";
+        string body = txtGeminiRequestBody.Text;
+
+        try
+        {
+            _geminiClient.Configure(baseUrl, apiKey);
+        }
+        catch (Exception ex)
+        {
+            lblGeminiStatus.Text = "狀態：位址錯誤";
+            lblGeminiStatus.ForeColor = Color.FromArgb(220, 38, 38);
+            txtGeminiSummary.Text = ex.Message;
+            return;
+        }
+
+        btnGeminiSend.Enabled = false;
+        lblGeminiStatus.Text = $"狀態：呼叫 {methodText} {endpoint} 中…";
+        lblGeminiStatus.ForeColor = Color.FromArgb(37, 99, 235);
+        txtGeminiSummary.Text = "等待 Gemini 回應中…";
+        txtGeminiResponseRaw.Clear();
+
+        try
+        {
+            var httpMethod = new HttpMethod(methodText);
+            RestApiResult result = await _geminiClient.SendRawAsync(httpMethod, endpoint, body);
+
+            txtGeminiResponseRaw.Text = string.IsNullOrWhiteSpace(result.FormattedBody)
+                ? (result.ErrorMessage ?? string.Empty)
+                : result.FormattedBody;
+
+            if (result.IsSuccess)
+            {
+                lblGeminiStatus.Text = $"狀態：HTTP {result.StatusCode} {result.ReasonPhrase}（{result.ElapsedMs} ms）";
+                lblGeminiStatus.ForeColor = Color.FromArgb(21, 128, 61);
+                txtGeminiSummary.Text = BuildGeminiResponseSummary(endpoint, result.RawBody);
+            }
+            else
+            {
+                lblGeminiStatus.Text = $"狀態：失敗 {(result.StatusCode > 0 ? $"HTTP {result.StatusCode}" : "連線錯誤")}（{result.ElapsedMs} ms）";
+                lblGeminiStatus.ForeColor = Color.FromArgb(220, 38, 38);
+                txtGeminiSummary.Text = result.ErrorMessage ?? "請求失敗";
+            }
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                btnGeminiSend.Enabled = true;
+            }
+        }
+    }
+
+    private string BuildGeminiResponseSummary(string endpoint, string rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return "（無回應內容）";
+        }
+
+        try
+        {
+            if (endpoint.Contains("/models", StringComparison.OrdinalIgnoreCase) &&
+                !endpoint.Contains(":generateContent", StringComparison.OrdinalIgnoreCase))
+            {
+                GeminiModelsResponse? modelsResp = JsonSerializer.Deserialize<GeminiModelsResponse>(rawJson, GeminiDefaults.JsonOptions);
+                if (modelsResp?.Models is { Count: > 0 })
+                {
+                    string selectedModel = GeminiDefaults.NormalizeModelName(cboGeminiModel.Text);
+                    var genModels = modelsResp.Models
+                        .Where(m => m.SupportedGenerationMethods?.Contains("generateContent") == true)
+                        .ToList();
+                    var listForDropdown = genModels.Count > 0 ? genModels : modelsResp.Models;
+
+                    cboGeminiModel.Items.Clear();
+                    foreach (GeminiModelInfo m in listForDropdown)
+                    {
+                        cboGeminiModel.Items.Add(m.ShortName);
+                    }
+                    cboGeminiModel.Text = listForDropdown.Any(m => m.ShortName == selectedModel)
+                        ? selectedModel
+                        : listForDropdown[0].ShortName;
+
+                    return $"共找到 {modelsResp.Models.Count} 個可用模型（支援 generateContent：{genModels.Count} 個）：{Environment.NewLine}" +
+                        string.Join(Environment.NewLine, modelsResp.Models.Select(m =>
+                            $"• {m.ShortName}  ({m.DisplayName ?? ""})"));
+                }
+                return "未找到任何可用模型。";
+            }
+
+            if (endpoint.Contains(":generateContent", StringComparison.OrdinalIgnoreCase))
+            {
+                GeminiGenerateResponse? gen = JsonSerializer.Deserialize<GeminiGenerateResponse>(rawJson, GeminiDefaults.JsonOptions);
+                if (gen is not null)
+                {
+                    return gen.ExtractText();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            return $"摘要解析失敗：{ex.Message}";
+        }
+
+        return "已收到 JSON 回應，請檢視下方 Raw JSON。";
     }
 
     private void InitLmStudioClientEvents()
@@ -2378,12 +2520,13 @@ public partial class MainForm : Form
         bool useOllama = chkAutoLlmOllama.Checked;
         bool useAnythingLlm = chkAutoLlmAnythingLlm.Checked;
         bool useLmStudio = chkAutoLlmLmStudio.Checked;
+        bool useGemini = chkAutoLlmGemini.Checked;
 
-        if (!useOllama && !useAnythingLlm && !useLmStudio)
+        if (!useOllama && !useAnythingLlm && !useLmStudio && !useGemini)
         {
             if (isManualTest)
             {
-                lblAutoLlmStatus.Text = "狀態：請先勾選至少一個本地端模型（Ollama / AnythingLLM / LM Studio）";
+                lblAutoLlmStatus.Text = "狀態：請先勾選至少一個模型（Ollama / AnythingLLM / LM Studio / Gemini）";
                 lblAutoLlmStatus.ForeColor = Color.FromArgb(180, 83, 9);
             }
             return;
@@ -2481,6 +2624,31 @@ public partial class MainForm : Form
                 catch (Exception ex)
                 {
                     return $"[LM Studio / 例外] {ex.Message}";
+                }
+            }));
+        }
+
+        if (useGemini)
+        {
+            string geminiUrl = txtGeminiBaseUrl.Text.Trim();
+            string geminiKey = txtGeminiApiKey.Text.Trim();
+            string geminiModel = string.IsNullOrWhiteSpace(cboGeminiModel.Text)
+                ? GeminiDefaults.DefaultModel
+                : cboGeminiModel.Text.Trim();
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    _geminiClient.Configure(geminiUrl, geminiKey);
+                    GeminiGenerateRequest req = GeminiDefaults.CreateSampleGenerateRequest(message);
+                    RestApiResult<GeminiGenerateResponse> res = await _geminiClient.GenerateContentAsync(geminiModel, req);
+                    return res.IsSuccess
+                        ? $"[Gemini / {geminiModel}] ({res.ElapsedMs} ms)\r\n{res.Data?.ExtractText() ?? string.Empty}"
+                        : $"[Gemini / 失敗] {res.ErrorMessage}";
+                }
+                catch (Exception ex)
+                {
+                    return $"[Gemini / 例外] {ex.Message}";
                 }
             }));
         }
@@ -2656,6 +2824,7 @@ public partial class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        _geminiClient.Dispose();
         _lmStudioClient.Dispose();
         _anythingLlmClient.Dispose();
         _ollamaClient.Dispose();
