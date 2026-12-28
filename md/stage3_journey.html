@@ -281,10 +281,37 @@
     }
     .flow-arrow { color: var(--accent); font-weight: 900; font-size: 16px; }
 
+    .img-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    figure {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+    }
+    figure img {
+      width: 100%;
+      display: block;
+      background: #0b1120;
+    }
+    figcaption {
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+    }
+    figcaption strong { color: var(--text-strong); display: block; margin-bottom: 2px; }
+
     @media (max-width: 900px) {
       .sidebar { position: static; width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
       .main { margin-left: 0; padding: 18px 14px 48px; }
-      .grid-2 { grid-template-columns: 1fr; }
+      .grid-2, .img-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -307,6 +334,7 @@
           <li><a href="#auto-hook">6. 機丙第三題出料自動聯動</a></li>
           <li><a href="#env-security">7. .env 金鑰管理與資安防護</a></li>
           <li><a href="#testing">8. 單元測試與驗證總表</a></li>
+          <li><a href="#gallery">9. 實機執行結果截圖</a></li>
         </ul>
       </div>
 
@@ -564,6 +592,26 @@ GEMINI_API_KEY=YOUR_API_KEY_HERE</code></pre>
         <pre><code># 建置與全數單元測試結果（Release）
 dotnet build Fx3uMonitor.slnx -c Release          # 0 警告、0 錯誤
 dotnet test Fx3uMonitor.slnx -c Release --no-build # 88 / 88 通過</code></pre>
+      </section>
+
+      <section id="gallery" class="card">
+        <h2>9. 實機執行結果截圖</h2>
+        <div class="img-grid">
+          <figure>
+            <img src="images/stage3_anythingllm_workspaces.png" alt="RESTful API (AnythingLLM) 查詢 workspaces 實測結果" />
+            <figcaption>
+              <strong>RESTful API (AnythingLLM) — GET /api/v1/workspaces</strong>
+              API Key 預設遮罩顯示，點擊「送出請求」後回傳 <code>HTTP 200 OK (103 ms)</code>，自動列出 3 個 Workspace（含 <code>ai_test</code>）與格式化 Raw JSON。
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="images/stage3_auto_gemini_discharge.png" alt="機丙第三題完成出料自動通知 Gemini 實測結果" />
+            <figcaption>
+              <strong>機丙第三題自動控制 — 完成出料自動通知 Gemini</strong>
+              完成件數 <code>1 / 1</code>（步序 13 → 1）時自動將「<code>完成一個工件</code>」送至 <code>gemini-3.8-flash</code>，狀態列與底部 Log 皆確認 <code>Gemini ← 200 OK (14690 ms)</code> 並顯示回覆內容。
+            </figcaption>
+          </figure>
+        </div>
       </section>
     </main>
   </div>
