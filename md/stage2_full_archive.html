@@ -260,15 +260,15 @@
 
   <main class="container">
     <section class="stats">
-      <div class="stat"><div class="stat-k">開發迭代回合</div><div class="stat-v">14 回合</div></div>
-      <div class="stat"><div class="stat-k">整合子系統</div><div class="stat-v">4 大模組</div></div>
-      <div class="stat"><div class="stat-k">自動化單元測試</div><div class="stat-v" style="color:var(--green);">65 / 65 通過</div></div>
-      <div class="stat"><div class="stat-k">FreeCAD 彩色實體</div><div class="stat-v">16 色 / 10,991 體</div></div>
+      <div class="stat"><div class="stat-k">開發迭代回合</div><div class="stat-v">19 回合</div></div>
+      <div class="stat"><div class="stat-k">整合子系統</div><div class="stat-v">5 大模組</div></div>
+      <div class="stat"><div class="stat-k">自動化單元測試</div><div class="stat-v" style="color:var(--green);">71 / 71 通過</div></div>
+      <div class="stat"><div class="stat-k">Epson 3D 場景物件</div><div class="stat-v">81 物件 / 3 相機</div></div>
     </section>
 
     <section class="toolbar">
       <div class="filter-row">
-        <button class="filter-btn active" data-cat="all" type="button">全部回合 (14)</button>
+        <button class="filter-btn active" data-cat="all" type="button">全部回合 (19)</button>
         <button class="filter-btn" data-cat="vision" type="button">📷 AI 視覺</button>
         <button class="filter-btn" data-cat="web" type="button">🔒 HTTPS Web Server</button>
         <button class="filter-btn" data-cat="cad" type="button">🧱 FreeCAD 3D</button>
@@ -623,6 +623,116 @@
             </div>
           </details>
           <div class="result-box"><strong class="res-title">✅ 結果</strong>Epson C4 夾放顏色、左右凹槽方向、模擬 PLC 感測判別與 3D 數位孿生吸盤對位全部精準一致！</div>
+        </div>
+      </article>
+
+      <!-- Turn 15 -->
+      <article class="turn-card" data-cat="debug">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 15</span> 辨識 .localpilot/ 索引暫存檔並加入 .gitignore</div>
+          <span class="tag tag-debug">🛠️ 實戰除錯</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>這是什麼檔案（.localpilot/map.txt） ／ 將 .localpilot/ 加入 .gitignore</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li>確認 <code>.localpilot/map.txt</code> 為本機 AI 輔助插件自動產生的專案符號快取檔，不應納入版本控制以免製造雜訊 diff。</li>
+                <li>將 <code>.localpilot/</code> 寫入 <code>.gitignore</code> 並執行 <code>git rm -r --cached .localpilot</code> 自 Git 追蹤中移除，同時保留本機檔案不影響插件運作。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>倉庫追蹤保持乾淨，後續不再出現 <code>.localpilot/</code> 變動干擾。</div>
+        </div>
+      </article>
+
+      <!-- Turn 16 -->
+      <article class="turn-card" data-cat="epson">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 16</span> Epson 3D Simulator 新增「三種變異 × 雙視覺補償」模擬與 3 座工業相機 3D 模型</div>
+          <span class="tag tag-epson">🦾 Epson RC+ 7.0</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>修改 Epson RC++ 7.0 專案，加入 3D simulator 同時模擬：1. 工件來料位置變異（左側供料區）、2. 手臂夾取吸偏變異（中間固定向上相機實拍底面）、3. 目標治具變異（右側貼合區），開關「上視覺補償」對比最終貼合精度。將攝影機的 3D 圖形也建立在 simulator。</div>
+          <details class="cot" open>
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>三站安全工作半徑規劃</strong>：將左側供料站 <code>(-320, 180)</code>、中間固定向上相機 <code>(-150, 330)</code> 與右側目標貼合治具 <code>(260, 320)</code> 全部配置於 C4 黃金可達半徑 <code>R = 362～412 mm</code> 內，避開底座禁止區。</li>
+                <li><strong>3 座擬真工業相機 3D 模型</strong>：於 <code>SimObjects.dat</code> 建構機身、散熱片、鏡頭筒、對焦環、鏡片、環形燈與閃燈光束（左側上視覺相機、中間固定向上相機青色環燈、右側上視覺相機），物件總數擴增至 <strong>81 個嚴格連續編號</strong>。</li>
+                <li><strong>同組變異 A/B 對比機制</strong>：在 <code>Main.prg</code> 設計 <code>Vis_Compare_AB</code>、<code>main7</code>、<code>main8</code> (OFF)、<code>main9</code> (ON)，先以同一組三變異跑 OFF 停留 2.5 秒觀察歪斜，再跑 ON 觀察精準貼合。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 交付與驗證</strong>完成 81 物件 <code>SimObjects.dat</code> 與雙視覺模擬函式，可直觀對比上視覺開關對最終貼合精度的影響。</div>
+        </div>
+      </article>
+
+      <!-- Turn 17 -->
+      <article class="turn-card" data-cat="epson">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 17</span> 將雙視覺三變異整合進 main / PickAndPlace，並升級擬真 3D 視覺模擬與遙測</div>
+          <span class="tag tag-epson">🦾 Epson RC+ 7.0</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>將原本的 main 函式直接整合同組三種變異 A/B 精度對比，從 Epson 手臂夾料到入料倉就要結果視覺 ／ Epson 專案模擬視覺要確實一點。</div>
+          <details class="cot" open>
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>真實供料偏移與旋轉</strong>：新增 <code>SetTrayWorkpiecePose</code>，在夾取前直接將供料盤上對應的 3D 工件（本體＋凹槽＋圓孔）依 <code>(g_In_dX, g_In_dY, g_In_dU)</code> 真實位移與旋轉。</li>
+                <li><strong>向上相機實拍懸掛歪斜工件</strong>：手臂移至中間固定向上相機 <code>(-150, 330, 225)</code> 上方時，於吸嘴正下方 <code>Z=182</code> 顯示帶真實吸偏與歪斜角度的 3D 工件，並觸發青色環形燈雙閃實拍底面。</li>
+                <li><strong>實測點對準閃燈與次像素雜訊</strong>：新增 <code>FlashTopCamAt</code> 讓閃燈直接移至被測工件與入料倉上方雙閃，並加入真實次像素量測雜訊（±0.02～0.03 mm、±0.03～0.04°）。</li>
+                <li><strong>入料倉真實誤差姿態渲染</strong>：新增 <code>ShowMagWorkpieceAt</code> 依實際最終誤差 <code>(errX, errY, errU)</code> 擺放入料倉 3D 工件，使 OFF（歪斜 NG）與 ON（置中 PASS）肉眼立判，並透過 TCP 回傳 <code>VIS_STATE</code> 與 <code>VIS_RESULT</code> 給 C#。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 交付與驗證</strong>完成 <code>PickAndPlace</code> 與 <code>PickAndPlace_Compare_AB</code> 全擬真視覺整合，支援 <code>VIS_ON</code> / <code>VIS_OFF</code> / <code>VIS_COMPARE</code> 即時控制。</div>
+        </div>
+      </article>
+
+      <!-- Turn 18 -->
+      <article class="turn-card" data-cat="vision">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 18</span> C# WinForms 新增雙視覺補償控制列與同組三變異 A/B 精度對比看板</div>
+          <span class="tag tag-vision">📷 AI 視覺</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>C# 程式要加（雙視覺補償開關與同組三變異 A/B 精度對比功能）</div>
+          <details class="cot">
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>遙測封包解析</strong>：於 <code>EpsonRcClient.cs</code> 新增 <code>EpsonVisionResult</code> record、<code>TryParseVisionResult</code> 與 <code>TryParseTopVisionState</code>，並暴露 <code>VisionResultReceived</code> 與 <code>TopVisionStateChanged</code> 事件。</li>
+                <li><strong>WinForms 看板設計</strong>：於「<code>Epson RC+ 7.0 (C4 入料)</code>」分頁新增 <code>🟢 上視覺補償 ON</code>、<code>🔴 上視覺補償 OFF</code>、<code>⚖️ 同組三變異 A/B 精度對比</code> 按鈕、即時狀態徽章與 8 欄 <code>ListView</code> 精度對比表，依標準（≤ 0.50 mm 且 ≤ 0.50°）自動綠底 <code>PASS</code> / 紅底 <code>NG</code> 標色。</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 交付與驗證</strong>補齊 6 項視覺封包解析單元測試，<code>dotnet test</code> 全數 <strong>71 / 71 通過</strong>。</div>
+        </div>
+      </article>
+
+      <!-- Turn 19 -->
+      <article class="turn-card" data-cat="debug">
+        <div class="turn-head">
+          <div class="turn-title"><span class="turn-num">Turn 19</span> Epson SPEL+ 雙視覺模擬實戰除錯（連線卡住、Error 3961/3960/3211/4062）</div>
+          <span class="tag tag-debug">🛠️ 實戰除錯</span>
+        </div>
+        <div class="turn-body">
+          <div class="prompt-box"><strong>USER PROMPT</strong>連接有問題 ／ 錯誤 3961 未指定手或屬性名稱 ／ 錯誤 3960 未指定物件名 ／ 錯誤 3211 未指定變數 ／ 錯誤 4062 方向變化超過 360 度</div>
+          <details class="cot" open>
+            <summary>🧠 工程分析與設計思考鏈 (CoT)</summary>
+            <div class="cot-content">
+              <ol>
+                <li><strong>連線卡住</strong>：<code>SimObjects.dat</code> 擴充時出現編號跳號，重新連續編號 <code>Object1..Object81</code> 並更新 <code>nNumberOfObjects=81</code> 與 <code>DS</code> 長度後立即恢復秒連。</li>
+                <li><strong>Error 3961 &amp; 3960</strong>：SPEL+ <code>SimSet</code> 僅接受單軸屬性（<code>.PositionX/.PositionY/.PositionZ/.RotationZ</code>），並修正 <code>Vis_TopCam_Flash</code> → <code>Vis_TopCamR_Flash</code>，以自動化腳本確認 33/33 物件名稱零遺漏。</li>
+                <li><strong>Error 3211</strong>：<code>SetTrayWorkpiecePose</code> 的參數 <code>cx, cy, cz</code> 撞到 SPEL+ 內建函式 <code>CX/CY/CZ</code> 保留字，全面改名為 <code>posX, posY, posZ</code> 後 0 錯誤編譯通過。</li>
+                <li><strong>Error 4062（方向變化超過 360°）</strong>：<code>Go XY(...) LJM</code> 後接 <code>Move XY(...)</code> 會因手腕旗標切換導致 J4/J6 翻轉；將全檔 8 處垂直升降改寫為 <code>Move Here :Z(...)</code>，鎖定當下姿態旗標僅沿 Z 軸直線移動，徹底根除錯誤！</li>
+              </ol>
+            </div>
+          </details>
+          <div class="result-box"><strong class="res-title">✅ 結果</strong>Epson RC+ 7.0 全程 0 編譯錯誤、0 運動報錯，與 C# 看板端到端順暢連動！</div>
         </div>
       </article>
     </div>

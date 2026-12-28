@@ -413,6 +413,7 @@
         <span class="pill">📷 Google Teachable Machine AI 視覺</span>
         <span class="pill">🔒 Kestrel HTTPS / WSS Web Server</span>
         <span class="pill">🦾 Epson RC+ 7.0 (C4 TCP/IP 入料續動)</span>
+        <span class="pill">🎯 雙視覺三變異 A/B 精度對比</span>
       </div>
     </section>
 
@@ -424,13 +425,13 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">自動化單元測試</div>
-        <div class="stat-value" style="color: var(--green);">65 / 65 通過</div>
-        <div class="stat-sub">含 HTTPS/WSS、視覺與 Epson TCP 測試</div>
+        <div class="stat-value" style="color: var(--green);">71 / 71 通過</div>
+        <div class="stat-sub">含 HTTPS/WSS、AI 視覺與 Epson 雙視覺遙測</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">實機與模擬迭代</div>
-        <div class="stat-value">24+ 回合</div>
-        <div class="stat-sub">涵蓋感測脈波、FreeCAD 實體與 Epson C4</div>
+        <div class="stat-value">29+ 回合</div>
+        <div class="stat-sub">涵蓋感測脈波、FreeCAD、Epson C4 與雙視覺補償</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">完整教學與 CoT</div>
@@ -485,8 +486,8 @@
       <article class="stage-card active">
         <div class="stage-head">
           <div class="stage-title-group">
-            <h2>第二階段：AI 視覺辨識 × HTTPS Web Server 遠端監控 × FreeCAD 全彩色 3D × Epson RC+ 7.0 整合</h2>
-            <p>整合 Google Teachable Machine 視覺控制燈號與入料、升級 ASP.NET Core Kestrel HTTPS/WSS 遠端監控中心、以 FreeCAD 26.3 依實拍重繪 16 色 3D 實體，並完成 Epson RC+ 7.0 (<code>MechatronicsC3_C4</code>) 抓取入料與 C# 數位孿生自動續動。</p>
+            <h2>第二階段：AI 視覺辨識 × HTTPS Web Server × FreeCAD 全彩色 3D × Epson RC+ 7.0 雙視覺三變異模擬</h2>
+            <p>整合 Google Teachable Machine 視覺控制燈號與入料、升級 ASP.NET Core Kestrel HTTPS/WSS 遠端監控中心、以 FreeCAD 26.3 依實拍重繪 16 色 3D 實體，並完成 Epson RC+ 7.0 (<code>MechatronicsC3_C4</code>) <strong>雙視覺三變異（來料／吸偏／目標）A/B 精度對比 3D 模擬</strong>、3 座工業相機模型與 C# 數位孿生自動續動看板。</p>
           </div>
           <span class="status-badge status-done">✔ 已完成（第二階段）</span>
         </div>
@@ -515,14 +516,14 @@
             <img src="md/images/stage2_epson_3d_sim.png" alt="Epson RC+ 7.0 MechatronicsC3_C4 3D 模擬環境" />
             <div class="thumb-caption">
               Epson RC+ 7.0：MechatronicsC3_C4 3D 模擬環境
-              <span class="thumb-sub">C4 六軸手臂、4 槽供料盤黃／銀凹槽工件與 SimSet 夾放模擬</span>
+              <span class="thumb-sub">C4 六軸手臂、3 座工業相機模型與三變異雙視覺 3D 模擬</span>
             </div>
           </a>
           <a class="thumb-card" href="md/stage2_journey.html#epson">
             <img src="md/images/stage2_epson_csharp_panel.png" alt="C# WinForms Epson RC+ 7.0 (C4 入料) 分頁" />
             <div class="thumb-caption">
-              C# × Epson 虛實整合與數位孿生自動續動
-              <span class="thumb-sub">TCP/IP 雙向控制、自動同步入料槽方向並接手加工循環</span>
+              C# × Epson 雙視覺 A/B 精度看板與數位孿生續動
+              <span class="thumb-sub">上視覺 ON/OFF 切換、三變異 PASS/NG 看板與自動接手加工</span>
             </div>
           </a>
         </div>
@@ -560,7 +561,7 @@
         <pre># 建置解決方案 (Release)
 dotnet build Fx3uMonitor.slnx -c Release
 
-# 執行全部 65 項 xUnit 單元測試
+# 執行全部 71 項 xUnit 單元測試
 dotnet test Fx3uMonitor.slnx -c Release --no-build
 
 # 啟動 WinForms 主程式（含模擬器物理回饋 &amp; 3D 數位孿生）

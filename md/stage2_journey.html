@@ -378,7 +378,7 @@
     <!-- 主內容 -->
     <main class="main">
       <header class="hero" id="overview">
-        <span class="kicker">🚀 第二階段完工（Step 4 ～ Step 7）· 65 / 65 單元測試通過</span>
+        <span class="kicker">🚀 第二階段完工（Step 4 ～ Step 7 + 雙視覺三變異模擬）· 71 / 71 單元測試通過</span>
         <h1>AI 視覺分類、HTTPS Web Server 遠端監控、FreeCAD 全彩色 3D 實體與 Epson RC+ 7.0 六軸手臂整合教學</h1>
         <p>
           延續第一階段的 FX3U PLC 監控、機丙第三題 SFC 自動控制與 Three.js 數位孿生，第二階段進一步將系統升級為完整工業 4.0 虛實整合架構：
@@ -391,7 +391,8 @@
           <span class="pill">📡 Web 遠端監控中心 (monitor.html)</span>
           <span class="pill">🧱 FreeCAD 26.3 全彩色 STEP / STL</span>
           <span class="pill">🦾 Epson RC+ 7.0 (C4 TCP/IP)</span>
-          <span class="pill">✅ xUnit 65 / 65 通過</span>
+          <span class="pill">🎯 雙視覺三變異 A/B 精度對比</span>
+          <span class="pill">✅ xUnit 71 / 71 通過</span>
         </div>
       </header>
 
@@ -400,9 +401,9 @@
         <h2>🗺️ 系統整合架構總覽</h2>
         <pre><code>┌──────────────────────────┐        TCP/IP (127.0.0.1:2001)        ┌───────────────────────────────────────────┐
 │   Epson RC+ 7.0 (C4)     │ ◄──────────────────────────────────► │       C# Fx3uMonitor (.NET 10 WinForms)   │
-│  MechatronicsC3_C4.sprj  │   YELLOW_LEFT / SILVER_RIGHT / ALL   │  • 實體 FX3U (COM) / 虛擬物理模擬 PLC    │
-│  3D Simulator + SimSet   │   DONE:&lt;TYPE&gt; → 觸發數位孿生自動續動  │  • Mech03Controller 官方 SFC 狀態機       │
-└──────────────────────────┘                                      │  • EpsonRcClient + 入料方向佇列同步       │
+│  MechatronicsC3_C4.sprj  │   YELLOW_LEFT / VIS_ON / VIS_COMPARE │  • 實體 FX3U (COM) / 虛擬物理模擬 PLC    │
+│  3D Simulator (81 物件)  │   VIS_RESULT:... → 雙視覺 A/B 看板   │  • Mech03Controller 官方 SFC 狀態機       │
+│  3 座工業相機 + 三變異   │   DONE:&lt;TYPE&gt; → 觸發數位孿生自動續動  │  • EpsonRcClient + 入料方向佇列與遙測解析 │
                                                                   │  • ASP.NET Core Kestrel Web Server        │
 ┌──────────────────────────┐        HTTPS / WSS (:5443)           │    (HTTP :5088 + HTTPS :5443 + 0.0.0.0)   │
 │ 手機 / 區網瀏覽器多端存取 │ ◄──────────────────────────────────► └─────────────────────┬─────────────────────┘
@@ -540,7 +541,7 @@
         <h2>🦾 4. Epson RC+ 7.0 (MechatronicsC3_C4) 3D 模擬與 C# 數位孿生續動 (Step 7)</h2>
         <p>
           於本機 <code>C:\EpsonRC70\projects\MechatronicsC3_C4\</code> 建立標準 Epson RC+ 7.0 專案，並於 <code>C:\EpsonRC70\Simulator\MechatronicsC3_C4\</code>
-          建構專屬虛擬控制器與 49 物件全彩色 3D 環境（機丙三機台翻轉 180° 使入料倉正對 C4 手臂前方、出料斜坡朝外無干涉；右側擺放 4 槽供料盤與黃左／黃右／銀左／銀右 4 顆帶黑色凹槽工件）。
+          建構專屬虛擬控制器與 <strong>81 物件全彩色 3D 環境</strong>（機丙三機台翻轉 180° 使入料倉正對 C4 手臂前方、出料斜坡朝外無干涉；右側擺放 4 槽供料盤與黃左／黃右／銀左／銀右 4 顆帶黑色凹槽工件，並增設 <strong>3 座工業相機 3D 模型</strong>：左側上視覺相機、中間固定向上相機與右側上視覺相機）。
         </p>
 
         <div class="img-grid">
@@ -558,6 +559,29 @@
               透過 TCP/IP (<code>127.0.0.1:2001</code>) 遠端下達抓取指令，收到 <code>DONE:&lt;TYPE&gt;</code> 後自動同步工件顏色與左右方向至 3D 入料槽，並觸發 C# 模擬／實體 PLC 繼續完成加工循環！
             </figcaption>
           </figure>
+        </div>
+
+        <h3>🎯 雙視覺三變異真實 3D 模擬與 A/B 精度對比</h3>
+        <p>
+          已將<strong>「三種真實變異 × 雙相機視覺補償」</strong>直接整合進 <code>main</code> 與 <code>PickAndPlace</code> 入料主流程，並同步於 C# 端建立即時 <strong>A/B 精度對比看板</strong>：
+        </p>
+        <div class="grid-2">
+          <div class="feature-box">
+            <h4>🔬 三種工業變異與擬真 3D 視覺流程</h4>
+            <ul>
+              <li><strong>1. 工件來料位置變異</strong>：夾取前將供料盤上 3D 工件真實位移與旋轉 <code>(g_In_dX, g_In_dY, g_In_dU)</code>，上視覺 ON 時於工件正上方雙閃取像補償。</li>
+              <li><strong>2. 手臂夾取吸偏變異</strong>：移至中間固定向上相機 <code>(-150, 330)</code> 上方時，將「帶吸偏與歪斜角度的 3D 工件」真實顯示於吸嘴下方，觸發青色環形燈雙閃實拍底面。</li>
+              <li><strong>3. 目標入料倉／治具變異</strong>：加入次像素相機雜訊（±0.02～0.03 mm），依最終真實誤差 <code>(errX, errY, errU)</code> 渲染入料倉工件姿態：<strong>OFF 明顯歪斜 (NG)</strong> vs <strong>ON 精準置中 (PASS)</strong>。</li>
+            </ul>
+          </div>
+          <div class="feature-box">
+            <h4>📊 C# 雙視覺控制列與即時遙測看板</h4>
+            <ul>
+              <li>新增 <code>🟢 上視覺補償 ON (VIS_ON)</code>、<code>🔴 上視覺補償 OFF (VIS_OFF)</code> 與 <code>⚖️ 同組三變異 A/B 精度對比 (VIS_COMPARE)</code> 按鈕。</li>
+              <li><code>EpsonRcClient</code> 即時解析 <code>VIS_STATE:ON/OFF</code> 與 <code>VIS_RESULT:...</code> 遙測封包，於 <code>ListView</code> 並排顯示來料／吸偏／目標三組變異、最終誤差 (Dist mm / dU°) 與綠底 <strong>PASS</strong> / 紅底 <strong>NG</strong> 判定（標準：≤ 0.50 mm 且 ≤ 0.50°）。</li>
+              <li>單機執行 <code>main7</code> 可直接於入料倉執行同組三變異 A/B 對比；<code>main8</code> / <code>main9</code> 可於獨立三站貼合區測試 OFF / ON。</li>
+            </ul>
+          </div>
         </div>
 
         <h3>端到端操作教學步驟</h3>
@@ -611,6 +635,26 @@
               <td><code>ensureActiveWorkpieceForLive</code> 自動生料、入料與推料順序錯位、掉落動畫未貼底、模擬 PLC 未讀取 Epson 真實左右方向。</td>
               <td>徹底移除自動生料、先入料再推料、推出強制貼齊 <code>WP_CENTER_Y</code>，並於 <code>Fx3uSimulatorClient</code> 新增 <code>EnqueueWorkpieceDirection</code> 佇列對齊左右方向。</td>
             </tr>
+            <tr>
+              <td>Epson <code>SimObjects.dat</code> 加入新物件後連線卡住</td>
+              <td>物件編號跳號（如 Object49 跳至 Object51）或 <code>nNumberOfObjects</code> 與實際總數不符，導致模擬器剖析阻塞。</td>
+              <td>嚴格保持 <code>Object1</code>～<code>Object81</code> 連續編號、對齊 <code>nNumberOfObjects=81</code>，並以無 BOM 重算 <code>DS</code> 長度。</td>
+            </tr>
+            <tr>
+              <td>SPEL+ 編譯報 <code>Error 3961</code> / <code>Error 3960</code></td>
+              <td><code>SimSet</code> 不支援 <code>.Position, x, y, z</code> 多參數語法，且物件名稱須與 <code>SimObjects.dat</code> 逐字一致。</td>
+              <td>全面改用單軸屬性 <code>.PositionX / .PositionY / .PositionZ / .RotationZ</code>，並以腳本交叉驗證 33 個 <code>SimSet</code> 名稱 0 遺漏。</td>
+            </tr>
+            <tr>
+              <td>SPEL+ 編譯報 <code>Error 3211</code>（未指定變數）</td>
+              <td>函式參數命名為 <code>cx / cy / cz</code>，與 SPEL+ 內建點位座標函式 <code>CX() / CY() / CZ()</code> 保留字衝突。</td>
+              <td>將參數改名為 <code>posX / posY / posZ</code> 與 <code>flashX / flashY / flashZ</code> 後編譯立即通過。</td>
+            </tr>
+            <tr>
+              <td>六軸手臂執行 <code>Move XY(...)</code> 報 <code>Error 4062</code>（方向變化超過 360°）</td>
+              <td>前一行 <code>Go XY(...) LJM</code> 選用了最近手腕旗標，下一行 <code>Move XY(...)</code> 改用預設旗標直線插補導致 J4/J6 翻轉。</td>
+              <td>所有垂直下降／上升動作（8 處）一律改為 <code>Move Here :Z(...)</code>，鎖定當前姿態旗標僅沿 Z 軸移動。</td>
+            </tr>
           </tbody>
         </table>
       </section>
@@ -618,7 +662,7 @@
       <!-- 6. 快速指令 -->
       <section class="card" id="quickstart">
         <h2>⚡ 6. 快速建置、測試與重繪 CAD 指令</h2>
-        <pre><code># 1. 建置並執行全部 65 項 xUnit 單元測試（含 HTTPS/WSS、視覺、遠端監控與 Epson TCP 測試）
+        <pre><code># 1. 建置並執行全部 71 項 xUnit 單元測試（含 HTTPS/WSS、視覺、遠端監控與 Epson 雙視覺遙測測試）
 dotnet test Fx3uMonitor.slnx
 
 # 2. 啟動 C# 主程式（含 Step 1~5 全分頁：I/O、自動控制、視覺、HTTPS Web Server、Epson C4）
