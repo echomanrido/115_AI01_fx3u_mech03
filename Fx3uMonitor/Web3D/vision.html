@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>視覺辨識 (Google Teachable Machine) — FX3U 虛實同動</title>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
@@ -62,6 +62,16 @@
       gap: 16px;
     }
     @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 10px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+      .header { padding: 10px 12px; }
+      .header h1 { font-size: 15.5px; }
+      .header-actions { width: 100%; flex-wrap: wrap; }
+      .card { padding: 12px; }
+      button, a.btn-link { min-height: 42px; flex: 1 1 auto; }
+      .webcam-box { min-height: 220px; }
+      .webcam-box canvas { width: 100%; max-width: 300px; height: auto; aspect-ratio: 1 / 1; }
+    }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>FX3U 遠端監控介面 — 連線 / 啟動 / 全部 X·Y 狀態</title>
   <style>
     :root {
@@ -189,6 +189,17 @@
     }
     @media (max-width: 1000px) { .io-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (max-width: 520px) { .io-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) {
+      body { padding: 10px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+      .header { padding: 10px 12px; gap: 8px; }
+      .header h1 { font-size: 15.5px; }
+      .header-right { width: 100%; justify-content: flex-start; }
+      .nav-link { padding: 8px 12px; font-size: 12px; }
+      .card { padding: 12px; }
+      select, button { min-height: 40px; }
+      select { flex: 1; min-width: 0; }
+      .io-cell { padding: 10px 6px; min-height: 82px; }
+    }
 
     .io-cell {
       background: var(--card);

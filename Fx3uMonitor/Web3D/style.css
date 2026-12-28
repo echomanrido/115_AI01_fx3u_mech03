@@ -31,6 +31,7 @@ html,
 body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg-deep);
   color: var(--text-main);
@@ -38,6 +39,7 @@ body {
   font-size: 13px;
   line-height: 1.45;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #viewport-container {
@@ -66,7 +68,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding: 8px 14px;
   background: var(--panel-bg);
   border: 1px solid var(--border-subtle);
@@ -74,6 +76,52 @@ body {
   backdrop-filter: blur(12px);
   box-shadow: var(--shadow-panel);
   flex-wrap: wrap;
+}
+
+.top-bar-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.top-bar-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-switch-bar {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.panel-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(30, 41, 59, 0.78);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.panel-toggle-btn:hover {
+  color: #fff;
+  border-color: var(--border-strong);
+}
+
+.panel-toggle-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+  border-color: rgba(56, 189, 248, 0.65);
 }
 
 .brand {
@@ -261,7 +309,7 @@ body {
   border-radius: var(--radius-lg);
   backdrop-filter: blur(12px);
   box-shadow: var(--shadow-panel);
-  transition: height 0.2s ease, opacity 0.2s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
   overflow: hidden;
 }
 
@@ -273,12 +321,51 @@ body {
   right: 12px;
 }
 
-.side-panel.collapsed {
-  bottom: auto;
+.panel-left.collapsed {
+  transform: translateX(calc(-100% - 24px));
+  opacity: 0;
+  pointer-events: none;
 }
 
-.side-panel.collapsed .panel-body {
-  display: none;
+.panel-right.collapsed {
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 貼邊浮動展開按鈕（面板隱藏時顯示） */
+.edge-open-btn {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(15, 23, 38, 0.9);
+  color: #e0f2fe;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-panel);
+  transition: all 0.18s ease;
+}
+
+.edge-open-btn:hover {
+  background: rgba(14, 116, 144, 0.92);
+  border-color: var(--accent-cyan);
+}
+
+.edge-open-left {
+  left: 12px;
+}
+
+.edge-open-right {
+  right: 12px;
 }
 
 .panel-header {
@@ -288,6 +375,7 @@ body {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(15, 23, 42, 0.65);
+  cursor: pointer;
 }
 
 .panel-header h2 {
@@ -822,6 +910,10 @@ body {
   opacity: 0.35;
 }
 
+.hint-mobile {
+  display: none;
+}
+
 /* 錯誤橫幅 */
 .error-banner {
   position: fixed;
@@ -1191,4 +1283,174 @@ body {
   background: rgba(51, 65, 85, 0.45);
   color: #e2e8f0;
   border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+/* ===== 手機／平板觸控與響應式佈局 ===== */
+#viewport-container canvas {
+  touch-action: none;
+}
+
+@media (max-width: 768px) {
+  .top-bar {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    padding: 7px 9px;
+    gap: 6px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .top-bar-main {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand {
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .brand-text h1 {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .conn-pill {
+    padding: 3px 8px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .top-bar-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 1px;
+  }
+
+  .top-bar-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .panel-switch-bar,
+  .mode-switch,
+  .camera-bar {
+    flex-shrink: 0;
+  }
+
+  .panel-toggle-btn,
+  .mode-btn,
+  .cam-btn {
+    padding: 6px 10px;
+    min-height: 36px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .source-toggle-btn {
+    margin-left: 0;
+  }
+
+  /* 手機版側邊面板：展開時為底部抽屜 (Bottom Sheet)，隱藏時完全滑出 */
+  .side-panel {
+    top: auto;
+    bottom: max(36px, calc(32px + env(safe-area-inset-bottom)));
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    width: auto;
+    max-height: 55dvh;
+    z-index: 22;
+    border-radius: 16px;
+  }
+
+  .panel-left.collapsed,
+  .panel-right.collapsed {
+    transform: translateY(calc(100% + 48px));
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .panel-header {
+    padding: 10px 14px;
+    min-height: 44px;
+  }
+
+  .panel-body {
+    -webkit-overflow-scrolling: touch;
+    padding: 10px;
+  }
+
+  .collapse-btn {
+    min-width: 34px;
+    min-height: 34px;
+    font-size: 16px;
+  }
+
+  /* 手機版貼邊浮動按鈕移到左下與右下，好按且不擋 3D 視野 */
+  .edge-open-btn {
+    top: auto;
+    bottom: max(40px, calc(34px + env(safe-area-inset-bottom)));
+    transform: none;
+    padding: 10px 18px;
+    min-height: 44px;
+    font-size: 13px;
+    z-index: 21;
+  }
+
+  .edge-open-left {
+    left: max(10px, env(safe-area-inset-left));
+  }
+
+  .edge-open-right {
+    right: max(10px, env(safe-area-inset-right));
+  }
+
+  .source-drawer {
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    transform: none;
+    width: auto;
+    min-width: 0;
+    height: 44dvh;
+    bottom: max(36px, calc(32px + env(safe-area-inset-bottom)));
+    z-index: 24;
+  }
+
+  .hint-desktop {
+    display: none;
+  }
+
+  .hint-mobile {
+    display: inline;
+  }
+
+  .status-bar,
+  .bottom-bar {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 12px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10.5px;
+    padding: 4px 10px;
+    gap: 6px;
+  }
+
+  .ctrl-btn {
+    min-height: 38px;
+  }
+
+  .ctrl-btn.mini {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
 }

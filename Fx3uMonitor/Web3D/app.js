@@ -1526,17 +1526,93 @@ function bootstrap() {
     });
   }
 
-  // 左右面板收合
-  const setupCollapse = (btnId, panelId) => {
-    const btn = document.getElementById(btnId);
-    const panel = document.getElementById(panelId);
-    btn.addEventListener('click', () => {
-      const collapsed = panel.classList.toggle('collapsed');
-      btn.textContent = collapsed ? '+' : '−';
-    });
+  // 左右面板打開／隱藏（支援頂部按鈕、貼邊按鈕、標題列與收合鈕；手機版預設隱藏且互斥展開）
+  const mobileMq = window.matchMedia('(max-width: 768px)');
+  const isMobileViewport = () => mobileMq.matches;
+  const panelControls = {
+    left: {
+      panel: document.getElementById('panel-left'),
+      collapseBtn: document.getElementById('btn-toggle-left'),
+      barBtn: document.getElementById('btn-bar-toggle-left'),
+      edgeBtn: document.getElementById('edge-open-left'),
+      other: 'right',
+    },
+    right: {
+      panel: document.getElementById('panel-right'),
+      collapseBtn: document.getElementById('btn-toggle-right'),
+      barBtn: document.getElementById('btn-bar-toggle-right'),
+      edgeBtn: document.getElementById('edge-open-right'),
+      other: 'left',
+    },
   };
-  setupCollapse('btn-toggle-left', 'panel-left');
-  setupCollapse('btn-toggle-right', 'panel-right');
+
+  const setPanelCollapsed = (side, shouldCollapse) => {
+    const cfg = panelControls[side];
+    if (!cfg || !cfg.panel) return;
+    cfg.panel.classList.toggle('collapsed', shouldCollapse);
+    if (cfg.collapseBtn) {
+      cfg.collapseBtn.textContent = shouldCollapse ? '+' : '−';
+      cfg.collapseBtn.title = shouldCollapse ? '展開面板' : '隱藏面板';
+    }
+    if (cfg.barBtn) {
+      cfg.barBtn.classList.toggle('active', !shouldCollapse);
+      cfg.barBtn.setAttribute('aria-expanded', String(!shouldCollapse));
+    }
+    if (cfg.edgeBtn) {
+      cfg.edgeBtn.classList.toggle('hidden', !shouldCollapse);
+    }
+  };
+
+  const togglePanel = (side, forceState = null) => {
+    const cfg = panelControls[side];
+    if (!cfg || !cfg.panel) return;
+    const currentlyCollapsed = cfg.panel.classList.contains('collapsed');
+    const nextCollapsed = forceState === null ? !currentlyCollapsed : forceState;
+    setPanelCollapsed(side, nextCollapsed);
+    if (!nextCollapsed && isMobileViewport()) {
+      setPanelCollapsed(cfg.other, true);
+    }
+  };
+
+  for (const side of ['left', 'right']) {
+    const cfg = panelControls[side];
+    if (!cfg.panel) continue;
+    cfg.collapseBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      togglePanel(side);
+    });
+    cfg.panel.querySelector('.panel-header')?.addEventListener('click', () => {
+      togglePanel(side);
+    });
+    cfg.barBtn?.addEventListener('click', () => {
+      togglePanel(side);
+    });
+    cfg.edgeBtn?.addEventListener('click', () => {
+      togglePanel(side, false);
+    });
+  }
+
+  // 初始化狀態：手機版預設隱藏兩邊面板，桌面版預設打開
+  const applyInitialPanelState = () => {
+    if (isMobileViewport()) {
+      setPanelCollapsed('left', true);
+      setPanelCollapsed('right', true);
+    } else {
+      setPanelCollapsed('left', false);
+      setPanelCollapsed('right', false);
+    }
+  };
+  applyInitialPanelState();
+
+  // 視窗跨過 768px 斷點時自動整理面板，避免手機旋轉或縮小視窗造成重疊
+  if (typeof mobileMq.addEventListener === 'function') {
+    mobileMq.addEventListener('change', (ev) => {
+      if (ev.matches) {
+        setPanelCollapsed('left', true);
+        setPanelCollapsed('right', true);
+      }
+    });
+  }
 
   // 料件材質選擇（銀色金屬 / 黃色塑膠 / 混合隨機）
   const matBtns = Array.from(document.querySelectorAll('.mat-btn'));

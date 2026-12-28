@@ -2,9 +2,9 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>機電整合丙級第三題 — 3D 數位孿生 (FX3U)</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261228" />
   <!-- TensorFlow.js & Google Teachable Machine Image -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
@@ -24,50 +24,72 @@
 
   <!-- 頂部工具列 -->
   <header class="top-bar">
-    <div class="brand">
-      <span class="brand-badge">FX3U</span>
-      <div class="brand-text">
-        <h1>機電整合丙級第三題 · 3D 數位孿生</h1>
-        <p class="brand-sub">方形料件方向判別與排列機構</p>
+    <div class="top-bar-main">
+      <div class="brand">
+        <span class="brand-badge">FX3U</span>
+        <div class="brand-text">
+          <h1>機電整合丙級第三題 · 3D 數位孿生</h1>
+          <p class="brand-sub">方形料件方向判別與排列機構</p>
+        </div>
+      </div>
+
+      <!-- 連線狀態膠囊 -->
+      <div id="conn-pill" class="conn-pill disconnected" title="WebSocket / HTTP API 連線狀態">
+        <span class="conn-dot"></span>
+        <span id="conn-label">未連線</span>
+        <button id="btn-reconnect" class="icon-mini-btn" type="button" title="重新連線">↻</button>
       </div>
     </div>
 
-    <!-- 雙模式切換 -->
-    <div class="mode-switch" role="group" aria-label="運作模式切換">
-      <button id="btn-mode-live" class="mode-btn" type="button" data-mode="live">
-        <span class="dot"></span>虛實同動 (Live)
+    <div class="top-bar-tools">
+      <!-- 左右面板快速顯示／隱藏切換 -->
+      <div class="panel-switch-bar" role="group" aria-label="左右面板開關">
+        <button id="btn-bar-toggle-left" class="panel-toggle-btn active" type="button" aria-expanded="true" aria-controls="panel-left" title="打開/隱藏左側監控面板">
+          <span>☰</span> 監控
+        </button>
+        <button id="btn-bar-toggle-right" class="panel-toggle-btn active" type="button" aria-expanded="true" aria-controls="panel-right" title="打開/隱藏右側控制面板">
+          <span>🎛</span> 控制
+        </button>
+      </div>
+
+      <!-- 雙模式切換 -->
+      <div class="mode-switch" role="group" aria-label="運作模式切換">
+        <button id="btn-mode-live" class="mode-btn" type="button" data-mode="live">
+          <span class="dot"></span>虛實同動 (Live)
+        </button>
+        <button id="btn-mode-sim" class="mode-btn active" type="button" data-mode="sim">
+          <span class="dot"></span>單純模擬 (Sim)
+        </button>
+      </div>
+
+      <!-- 視角切換按鈕組 -->
+      <div class="camera-bar" role="group" aria-label="攝影機視角">
+        <button class="cam-btn active" type="button" data-cam="main">主視角</button>
+        <button class="cam-btn" type="button" data-cam="top">俯視</button>
+        <button class="cam-btn" type="button" data-cam="sensor">感測器特寫</button>
+        <button class="cam-btn" type="button" data-cam="chute">排料區</button>
+        <button class="cam-btn" type="button" data-cam="reset" title="重置視角">重置</button>
+      </div>
+
+      <!-- FreeCAD 3D 實體切換開關 -->
+      <button id="btn-toggle-cad" class="mode-btn" type="button" title="切換載入 FreeCAD 建構的 3D CAD 實體 (STL)，同樣支援虛實同動">
+        <span>🧱</span> FreeCAD 實體
       </button>
-      <button id="btn-mode-sim" class="mode-btn active" type="button" data-mode="sim">
-        <span class="dot"></span>單純模擬 (Sim)
+
+      <!-- 程式碼即時反白追蹤開關 -->
+      <button id="btn-toggle-source" class="mode-btn source-toggle-btn" type="button" title="顯示/隱藏 C# 與 JavaScript 程式碼即時反白視窗">
+        <span>&lt;/&gt;</span> 程式碼追蹤
       </button>
     </div>
-
-    <!-- 連線狀態膠囊 -->
-    <div id="conn-pill" class="conn-pill disconnected" title="WebSocket / HTTP API 連線狀態">
-      <span class="conn-dot"></span>
-      <span id="conn-label">未連線</span>
-      <button id="btn-reconnect" class="icon-mini-btn" type="button" title="重新連線">↻</button>
-    </div>
-
-    <!-- 視角切換按鈕組 -->
-    <div class="camera-bar" role="group" aria-label="攝影機視角">
-      <button class="cam-btn active" type="button" data-cam="main">主視角</button>
-      <button class="cam-btn" type="button" data-cam="top">俯視</button>
-      <button class="cam-btn" type="button" data-cam="sensor">感測器特寫</button>
-      <button class="cam-btn" type="button" data-cam="chute">排料區</button>
-      <button class="cam-btn" type="button" data-cam="reset" title="重置視角">重置</button>
-    </div>
-
-    <!-- FreeCAD 3D 實體切換開關 -->
-    <button id="btn-toggle-cad" class="mode-btn" type="button" title="切換載入 FreeCAD 建構的 3D CAD 實體 (STL)，同樣支援虛實同動">
-      <span>🧱</span> FreeCAD 實體
-    </button>
-
-    <!-- 程式碼即時反白追蹤開關 -->
-    <button id="btn-toggle-source" class="mode-btn source-toggle-btn" type="button" title="顯示/隱藏 C# 與 JavaScript 程式碼即時反白視窗">
-      <span>&lt;/&gt;</span> 程式碼追蹤
-    </button>
   </header>
+
+  <!-- 貼邊浮動展開按鈕（對應面板隱藏時顯示） -->
+  <button id="edge-open-left" class="edge-open-btn edge-open-left hidden" type="button" aria-label="打開左側監控面板" title="打開 SFC 與 I/O 監控面板">
+    <span>☰</span><span class="edge-label">監控</span>
+  </button>
+  <button id="edge-open-right" class="edge-open-btn edge-open-right hidden" type="button" aria-label="打開右側控制面板" title="打開模擬與視覺控制面板">
+    <span>🎛</span><span class="edge-label">控制</span>
+  </button>
 
   <!-- 左側 HUD：SFC 步序與 X/Y 燈號監控 -->
   <aside id="panel-left" class="side-panel panel-left">
@@ -335,7 +357,8 @@
 
   <!-- 底部操作提示列 -->
   <footer class="bottom-bar">
-    <span>🖱️ 左鍵旋轉 · 右鍵平移 · 滾輪縮放</span>
+    <span class="hint-desktop">🖱️ 左鍵旋轉 · 右鍵平移 · 滾輪縮放</span>
+    <span class="hint-mobile">👆 單指旋轉 · 雙指縮放/平移</span>
     <span class="divider">|</span>
     <span id="footer-stats">排料區：0 件 · 凹槽統一朝後排列</span>
   </footer>
@@ -345,6 +368,6 @@
     <strong>無法載入 Three.js 模組</strong>：請確認網路連線可存取 jsDelivr CDN，或透過本機伺服器開啟此網頁。
   </div>
 
-  <script type="module" src="app.js?v=20261219b"></script>
+  <script type="module" src="app.js?v=20261228"></script>
 </body>
 </html>
