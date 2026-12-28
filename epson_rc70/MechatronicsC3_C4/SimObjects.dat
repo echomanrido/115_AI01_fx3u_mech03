@@ -1,6 +1,6 @@
-ENVT0100,LM:2026/12/18 17:38:09:975,DS:0000022821,CS:07235,MA:A0-AD-9F-AF-0A-B9,EI:           
+ENVT0100,LM:2026/12/28 06:00:50:030,DS:0000037011,CS:29452,MA:A0-AD-9F-AF-0A-B9,EI:           
 sVersion="7.4.0"
-nNumberOfObjects=56
+nNumberOfObjects=88
 Object1 {
 	nObjectID=1
 	nObjectType=0
@@ -941,7 +941,7 @@ Object34 {
 	nParentID=9
 	sName="WP1_YL_Notch"
 	Position {
-		rX=344
+		rX=296
 		rY=210
 		rZ=134
 	}
@@ -976,7 +976,7 @@ Object35 {
 	nParentID=9
 	sName="WP1_YL_Hole"
 	Position {
-		rX=294
+		rX=346
 		rY=210
 		rZ=140.5
 	}
@@ -1043,7 +1043,7 @@ Object37 {
 	nParentID=9
 	sName="WP2_YR_Notch"
 	Position {
-		rX=296
+		rX=344
 		rY=150
 		rZ=134
 	}
@@ -1078,7 +1078,7 @@ Object38 {
 	nParentID=9
 	sName="WP2_YR_Hole"
 	Position {
-		rX=346
+		rX=294
 		rY=150
 		rZ=140.5
 	}
@@ -1145,7 +1145,7 @@ Object40 {
 	nParentID=9
 	sName="WP3_SL_Notch"
 	Position {
-		rX=344
+		rX=296
 		rY=90
 		rZ=134
 	}
@@ -1180,7 +1180,7 @@ Object41 {
 	nParentID=9
 	sName="WP3_SL_Hole"
 	Position {
-		rX=294
+		rX=346
 		rY=90
 		rZ=140.5
 	}
@@ -1247,7 +1247,7 @@ Object43 {
 	nParentID=9
 	sName="WP4_SR_Notch"
 	Position {
-		rX=296
+		rX=344
 		rY=30
 		rZ=134
 	}
@@ -1282,7 +1282,7 @@ Object44 {
 	nParentID=9
 	sName="WP4_SR_Hole"
 	Position {
-		rX=346
+		rX=294
 		rY=30
 		rZ=140.5
 	}
@@ -1349,7 +1349,7 @@ Object46 {
 	nParentID=9
 	sName="Mag_YL_Notch"
 	Position {
-		rX=24
+		rX=-24
 		rY=355
 		rZ=96
 	}
@@ -1384,7 +1384,7 @@ Object47 {
 	nParentID=9
 	sName="Mag_YL_Hole"
 	Position {
-		rX=-26
+		rX=26
 		rY=355
 		rZ=102.5
 	}
@@ -1451,7 +1451,7 @@ Object49 {
 	nParentID=9
 	sName="Mag_YR_Notch"
 	Position {
-		rX=-24
+		rX=24
 		rY=355
 		rZ=96
 	}
@@ -1486,7 +1486,7 @@ Object50 {
 	nParentID=9
 	sName="Mag_YR_Hole"
 	Position {
-		rX=26
+		rX=-26
 		rY=355
 		rZ=102.5
 	}
@@ -1533,7 +1533,7 @@ Object51 {
 		rZ=0
 	}
 	sColor="ffd0d8e2"
-	bVisible=True
+	bVisible=False
 	bShowLabel=False
 	bShowOrigin=False
 	Collision {
@@ -1553,7 +1553,7 @@ Object52 {
 	nParentID=9
 	sName="Mag_SL_Notch"
 	Position {
-		rX=24
+		rX=-24
 		rY=355
 		rZ=96
 	}
@@ -1568,7 +1568,7 @@ Object52 {
 		rZ=0
 	}
 	sColor="ff14181f"
-	bVisible=True
+	bVisible=False
 	bShowLabel=False
 	bShowOrigin=False
 	Collision {
@@ -1588,7 +1588,7 @@ Object53 {
 	nParentID=9
 	sName="Mag_SL_Hole"
 	Position {
-		rX=-26
+		rX=26
 		rY=355
 		rZ=102.5
 	}
@@ -1600,7 +1600,7 @@ Object53 {
 		rZ=0
 	}
 	sColor="ff334155"
-	bVisible=True
+	bVisible=False
 	bShowLabel=False
 	bShowOrigin=False
 	Collision {
@@ -1655,7 +1655,7 @@ Object55 {
 	nParentID=9
 	sName="Mag_SR_Notch"
 	Position {
-		rX=-24
+		rX=24
 		rY=355
 		rZ=96
 	}
@@ -1690,7 +1690,7 @@ Object56 {
 	nParentID=9
 	sName="Mag_SR_Hole"
 	Position {
-		rX=26
+		rX=-26
 		rY=355
 		rZ=102.5
 	}
@@ -1702,6 +1702,1084 @@ Object56 {
 		rZ=0
 	}
 	sColor="ff334155"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object57 {
+	nObjectID=57
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_LeftSupplyBase"
+	Position {
+		rX=-320
+		rY=180
+		rZ=55
+	}
+	HalfSize {
+		rX=85
+		rY=85
+		rZ=55
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff1e293b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object58 {
+	nObjectID=58
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_LeftRefMark"
+	Position {
+		rX=-320
+		rY=180
+		rZ=111
+	}
+	HalfSize {
+		rX=54
+		rY=32
+		rZ=1
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff38bdf8"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object59 {
+	nObjectID=59
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_InPart_Body"
+	Position {
+		rX=-332.086
+		rY=175.123
+		rZ=125
+	}
+	HalfSize {
+		rX=50
+		rY=26
+		rZ=14
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=9.701
+	}
+	sColor="fffacc15"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object60 {
+	nObjectID=60
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_InPart_Notch"
+	Position {
+		rX=-351.8
+		rY=171.753
+		rZ=133
+	}
+	HalfSize {
+		rX=18
+		rY=18
+		rZ=7
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=9.701
+	}
+	sColor="ff111827"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object61 {
+	nObjectID=61
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_RightBase"
+	Position {
+		rX=260
+		rY=320
+		rZ=55
+	}
+	HalfSize {
+		rX=85
+		rY=85
+		rZ=55
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff1e293b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object62 {
+	nObjectID=62
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_Fixture_Plate"
+	Position {
+		rX=273.2
+		rY=328.4
+		rZ=114
+	}
+	HalfSize {
+		rX=58
+		rY=34
+		rZ=4
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=7.5
+	}
+	sColor="ff16a34a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object63 {
+	nObjectID=63
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_Fixture_Slot"
+	Position {
+		rX=273.2
+		rY=328.4
+		rZ=118
+	}
+	HalfSize {
+		rX=52
+		rY=28
+		rZ=2
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=7.5
+	}
+	sColor="ff0f172a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object64 {
+	nObjectID=64
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_Placed_Body"
+	Position {
+		rX=273.2
+		rY=328.4
+		rZ=132
+	}
+	HalfSize {
+		rX=50
+		rY=26
+		rZ=14
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=7.5
+	}
+	sColor="fffacc15"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object65 {
+	nObjectID=65
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_Placed_Notch"
+	Position {
+		rX=253.371
+		rY=325.789
+		rZ=140
+	}
+	HalfSize {
+		rX=18
+		rY=18
+		rZ=7
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=7.5
+	}
+	sColor="ff111827"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object66 {
+	nObjectID=66
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_UpCam_BasePlate"
+	Position {
+		rX=-150
+		rY=330
+		rZ=6
+	}
+	HalfSize {
+		rX=56
+		rY=56
+		rZ=6
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffcbd5e1"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object67 {
+	nObjectID=67
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_UpCam_Body"
+	Position {
+		rX=-150
+		rY=330
+		rZ=42
+	}
+	HalfSize {
+		rX=24
+		rY=24
+		rZ=30
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff1e3a8a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object68 {
+	nObjectID=68
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_UpCam_Heatsink"
+	Position {
+		rX=-150
+		rY=330
+		rZ=42
+	}
+	HalfSize {
+		rX=28
+		rY=18
+		rZ=22
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff1e293b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object69 {
+	nObjectID=69
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_UpCam_LensBarrel"
+	Position {
+		rX=-150
+		rY=330
+		rZ=84
+	}
+	rRadius=18
+	rHeight=28
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff0f172a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object70 {
+	nObjectID=70
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_UpCam_FocusRing"
+	Position {
+		rX=-150
+		rY=330
+		rZ=94
+	}
+	rRadius=21
+	rHeight=8
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff475569"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object71 {
+	nObjectID=71
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_UpCam_Glass"
+	Position {
+		rX=-150
+		rY=330
+		rZ=100
+	}
+	rRadius=15
+	rHeight=4
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff38bdf8"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object72 {
+	nObjectID=72
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_UpCam_RingBody"
+	Position {
+		rX=-150
+		rY=330
+		rZ=112
+	}
+	rRadius=42
+	rHeight=12
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff334155"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object73 {
+	nObjectID=73
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_UpCam_RingLight"
+	Position {
+		rX=-150
+		rY=330
+		rZ=119
+	}
+	rRadius=36
+	rHeight=5
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff06b6d4"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object74 {
+	nObjectID=74
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_UpCam_Flash"
+	Position {
+		rX=-150
+		rY=330
+		rZ=125
+	}
+	rRadius=48
+	rHeight=4
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff67e8f9"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object75 {
+	nObjectID=75
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_TopCamL_Pole"
+	Position {
+		rX=-415
+		rY=180
+		rZ=200
+	}
+	HalfSize {
+		rX=12
+		rY=12
+		rZ=200
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffcbd5e1"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object76 {
+	nObjectID=76
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_TopCamL_Arm"
+	Position {
+		rX=-365
+		rY=180
+		rZ=392
+	}
+	HalfSize {
+		rX=58
+		rY=14
+		rZ=10
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffcbd5e1"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object77 {
+	nObjectID=77
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_TopCamL_Body"
+	Position {
+		rX=-320
+		rY=180
+		rZ=368
+	}
+	HalfSize {
+		rX=22
+		rY=22
+		rZ=26
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff1e3a8a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object78 {
+	nObjectID=78
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamL_Lens"
+	Position {
+		rX=-320
+		rY=180
+		rZ=334
+	}
+	rRadius=16
+	rHeight=24
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff0f172a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object79 {
+	nObjectID=79
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamL_Glass"
+	Position {
+		rX=-320
+		rY=180
+		rZ=321
+	}
+	rRadius=13
+	rHeight=3
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff38bdf8"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object80 {
+	nObjectID=80
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamL_Ring"
+	Position {
+		rX=-320
+		rY=180
+		rZ=326
+	}
+	rRadius=32
+	rHeight=7
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fff59e0b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object81 {
+	nObjectID=81
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamL_Flash"
+	Position {
+		rX=-320
+		rY=180
+		rZ=318
+	}
+	rRadius=42
+	rHeight=4
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fffef08a"
+	bVisible=False
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object82 {
+	nObjectID=82
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_TopCamR_Pole"
+	Position {
+		rX=355
+		rY=320
+		rZ=200
+	}
+	HalfSize {
+		rX=12
+		rY=12
+		rZ=200
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffcbd5e1"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object83 {
+	nObjectID=83
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_TopCamR_Arm"
+	Position {
+		rX=305
+		rY=320
+		rZ=392
+	}
+	HalfSize {
+		rX=58
+		rY=14
+		rZ=10
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ffcbd5e1"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object84 {
+	nObjectID=84
+	nObjectType=2
+	sObjectTypeName="Box"
+	nParentID=9
+	sName="Vis_TopCamR_Body"
+	Position {
+		rX=260
+		rY=320
+		rZ=368
+	}
+	HalfSize {
+		rX=22
+		rY=22
+		rZ=26
+	}
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff1e3a8a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object85 {
+	nObjectID=85
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamR_Lens"
+	Position {
+		rX=260
+		rY=320
+		rZ=334
+	}
+	rRadius=16
+	rHeight=24
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff0f172a"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object86 {
+	nObjectID=86
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamR_Glass"
+	Position {
+		rX=260
+		rY=320
+		rZ=321
+	}
+	rRadius=13
+	rHeight=3
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="ff38bdf8"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object87 {
+	nObjectID=87
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamR_Ring"
+	Position {
+		rX=260
+		rY=320
+		rZ=326
+	}
+	rRadius=32
+	rHeight=7
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fff59e0b"
+	bVisible=True
+	bShowLabel=False
+	bShowOrigin=False
+	Collision {
+		bCheck=False
+		nShowResult=0
+		sColor="ffa80000"
+	}
+	CollisionPoint {
+		nRadius=5
+		sColor="ffa80000"
+	}
+}
+Object88 {
+	nObjectID=88
+	nObjectType=3
+	sObjectTypeName="Cylinder"
+	nParentID=9
+	sName="Vis_TopCamR_Flash"
+	Position {
+		rX=260
+		rY=320
+		rZ=318
+	}
+	rRadius=42
+	rHeight=4
+	Rotation {
+		rX=0
+		rY=0
+		rZ=0
+	}
+	sColor="fffef08a"
 	bVisible=False
 	bShowLabel=False
 	bShowOrigin=False
