@@ -432,6 +432,18 @@
             <strong class="res-title">✅ 交付與驗證</strong>
             產出 <code>cad/freecad/output/mech03_assembly.FCStd</code>、Epson STEP/STL 與 Web3D 切換開關。
           </div>
+          <div style="margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35);">
+            <strong style="display: block; color: #38bdf8; margin-bottom: 6px; font-size: 0.92rem;">💡 補充：另一種不透過 Antigravity，直接於 FreeCAD 手動匯出 3D STEP 的方式</strong>
+            <p style="margin: 0 0 10px 0; font-size: 0.88rem; color: #cbd5e1; line-height: 1.6;">
+              若不使用 Antigravity / 腳本批次自動化，也可直接以本機 FreeCAD 開啟 <code>mech03_assembly.FCStd</code>（或選取單一零件物件），透過 GUI 手動匯出含色彩的 3D STEP 檔供 Epson RC+ 7.0 匯入：
+              <br>1. 點選左上角選單 <strong>「檔案 (F) → 匯出 (E)...」</strong>（快捷鍵 <code>Ctrl+E</code>）。
+              <br>2. 在存檔類型下拉選單選擇 <strong>「含色彩的 STEP (*.step *.stp)」</strong>，即可匯出保留機構配色的 <code>.step</code> 檔案。
+            </p>
+            <div class="gallery-row">
+              <img src="images/stage2_freecad_manual_export_menu.png" alt="FreeCAD 檔案選單點選匯出 Ctrl+E" style="max-height: 340px; object-fit: contain; background: #fff;" />
+              <img src="images/stage2_freecad_manual_export_step.png" alt="FreeCAD 匯出類型選擇含色彩的 STEP (*.step *.stp)" style="max-height: 340px; object-fit: contain; background: #fff;" />
+            </div>
+          </div>
         </div>
       </article>
 
