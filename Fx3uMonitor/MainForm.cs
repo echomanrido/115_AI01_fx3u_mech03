@@ -4,6 +4,7 @@ using Fx3uMonitor.AnythingLlm;
 using Fx3uMonitor.Automation;
 using Fx3uMonitor.DigitalTwin;
 using Fx3uMonitor.Epson;
+using Fx3uMonitor.LmStudio;
 using Fx3uMonitor.Ollama;
 using Fx3uMonitor.Plc;
 
@@ -50,6 +51,9 @@ public partial class MainForm : Form
     // ===== AnythingLLM RESTful API 客戶端 =====
     private readonly AnythingLlmClient _anythingLlmClient = new();
 
+    // ===== LM Studio RESTful API 客戶端 =====
+    private readonly LmStudioClient _lmStudioClient = new();
+
     public MainForm()
     {
         InitializeComponent();
@@ -59,6 +63,168 @@ public partial class MainForm : Form
         InitEpsonClientEvents();
         InitOllamaClientEvents();
         InitAnythingLlmClientEvents();
+        InitLmStudioClientEvents();
+    }
+
+    private void InitLmStudioClientEvents()
+    {
+        _lmStudioClient.LogEmitted += AppendLog;
+        cboLmStudioModel.SelectedIndexChanged += (_, _) =>
+        {
+            string selectedModel = cboLmStudioModel.Text.Trim();
+            if (string.IsNullOrWhiteSpace(selectedModel) || string.IsNullOrWhiteSpace(txtLmStudioRequestBody.Text))
+            {
+                return;
+            }
+
+            try
+            {
+                if (System.Text.Json.Nodes.JsonNode.Parse(txtLmStudioRequestBody.Text) is System.Text.Json.Nodes.JsonObject obj &&
+                    obj.ContainsKey("model"))
+                {
+                    obj["model"] = selectedModel;
+                    txtLmStudioRequestBody.Text = obj.ToJsonString(LmStudioDefaults.JsonOptions);
+                }
+            }
+            catch
+            {
+                // 若使用者正在編輯非合法 JSON，忽略自動替換
+            }
+        };
+    }
+
+    private void BtnLmStudioPresetModels_Click(object? sender, EventArgs e)
+    {
+        cboLmStudioMethod.SelectedItem = "GET";
+        cboLmStudioEndpoint.Text = LmStudioDefaults.ModelsEndpoint;
+        txtLmStudioRequestBody.Text = string.Empty;
+    }
+
+    private void BtnLmStudioPresetChat_Click(object? sender, EventArgs e)
+    {
+        cboLmStudioMethod.SelectedItem = "POST";
+        cboLmStudioEndpoint.Text = LmStudioDefaults.ChatEndpoint;
+        txtLmStudioRequestBody.Text = LmStudioDefaults.ToPrettyJson(LmStudioDefaults.CreateSampleChatRequest(cboLmStudioModel.Text));
+    }
+
+    private void BtnLmStudioPresetCompletions_Click(object? sender, EventArgs e)
+    {
+        cboLmStudioMethod.SelectedItem = "POST";
+        cboLmStudioEndpoint.Text = LmStudioDefaults.ChatCompletionsEndpoint;
+        txtLmStudioRequestBody.Text = LmStudioDefaults.ToPrettyJson(LmStudioDefaults.CreateSampleChatCompletionsRequest(cboLmStudioModel.Text));
+    }
+
+    private async void BtnLmStudioSend_Click(object? sender, EventArgs e)
+    {
+        string baseUrl = txtLmStudioBaseUrl.Text.Trim();
+        string endpoint = cboLmStudioEndpoint.Text.Trim();
+        string methodText = cboLmStudioMethod.SelectedItem?.ToString() ?? "GET";
+        string body = txtLmStudioRequestBody.Text;
+
+        try
+        {
+            _lmStudioClient.SetBaseUrl(baseUrl);
+        }
+        catch (Exception ex)
+        {
+            lblLmStudioStatus.Text = "狀態：位址錯誤";
+            lblLmStudioStatus.ForeColor = Color.FromArgb(220, 38, 38);
+            txtLmStudioSummary.Text = ex.Message;
+            return;
+        }
+
+        btnLmStudioSend.Enabled = false;
+        lblLmStudioStatus.Text = $"狀態：呼叫 {methodText} {endpoint} 中…";
+        lblLmStudioStatus.ForeColor = Color.FromArgb(37, 99, 235);
+        txtLmStudioSummary.Text = "等待 LM Studio 回應中…";
+        txtLmStudioResponseRaw.Clear();
+
+        try
+        {
+            var httpMethod = new HttpMethod(methodText);
+            RestApiResult result = await _lmStudioClient.SendRawAsync(httpMethod, endpoint, body);
+
+            txtLmStudioResponseRaw.Text = string.IsNullOrWhiteSpace(result.FormattedBody)
+                ? (result.ErrorMessage ?? string.Empty)
+                : result.FormattedBody;
+
+            if (result.IsSuccess)
+            {
+                lblLmStudioStatus.Text = $"狀態：HTTP {result.StatusCode} {result.ReasonPhrase}（{result.ElapsedMs} ms）";
+                lblLmStudioStatus.ForeColor = Color.FromArgb(21, 128, 61);
+                txtLmStudioSummary.Text = BuildLmStudioResponseSummary(endpoint, result.RawBody);
+            }
+            else
+            {
+                lblLmStudioStatus.Text = $"狀態：失敗 {(result.StatusCode > 0 ? $"HTTP {result.StatusCode}" : "連線錯誤")}（{result.ElapsedMs} ms）";
+                lblLmStudioStatus.ForeColor = Color.FromArgb(220, 38, 38);
+                txtLmStudioSummary.Text = result.ErrorMessage ?? "請求失敗";
+            }
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                btnLmStudioSend.Enabled = true;
+            }
+        }
+    }
+
+    private string BuildLmStudioResponseSummary(string endpoint, string rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return "（無回應內容）";
+        }
+
+        try
+        {
+            if (endpoint.Contains("/api/v1/models", StringComparison.OrdinalIgnoreCase))
+            {
+                LmStudioModelsResponse? modelsResp = JsonSerializer.Deserialize<LmStudioModelsResponse>(rawJson, LmStudioDefaults.JsonOptions);
+                if (modelsResp?.Models is { Count: > 0 })
+                {
+                    string selectedModel = cboLmStudioModel.Text;
+                    cboLmStudioModel.Items.Clear();
+                    foreach (LmStudioModelInfo m in modelsResp.Models)
+                    {
+                        cboLmStudioModel.Items.Add(m.Key);
+                    }
+                    cboLmStudioModel.Text = modelsResp.Models.Any(m => m.Key == selectedModel)
+                        ? selectedModel
+                        : modelsResp.Models[0].Key;
+
+                    return $"共找到 {modelsResp.Models.Count} 個模型：{Environment.NewLine}" +
+                        string.Join(Environment.NewLine, modelsResp.Models.Select(m =>
+                            $"• {m.Key}  ({m.SizeBytes / 1_073_741_824.0:0.00} GB, {m.ParamsString ?? m.Type ?? "?"})"));
+                }
+                return "未找到任何模型。";
+            }
+
+            if (endpoint.Contains("/chat/completions", StringComparison.OrdinalIgnoreCase))
+            {
+                LmStudioChatCompletionsResponse? comp = JsonSerializer.Deserialize<LmStudioChatCompletionsResponse>(rawJson, LmStudioDefaults.JsonOptions);
+                if (comp is not null)
+                {
+                    return comp.ExtractAssistantText();
+                }
+            }
+
+            if (endpoint.Contains("/api/v1/chat", StringComparison.OrdinalIgnoreCase))
+            {
+                LmStudioChatResponse? chat = JsonSerializer.Deserialize<LmStudioChatResponse>(rawJson, LmStudioDefaults.JsonOptions);
+                if (chat is not null)
+                {
+                    return chat.ExtractMessageText();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            return $"摘要解析失敗：{ex.Message}";
+        }
+
+        return "已收到 JSON 回應，請檢視下方 Raw JSON。";
     }
 
     private void InitAnythingLlmClientEvents()
@@ -2304,6 +2470,7 @@ public partial class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        _lmStudioClient.Dispose();
         _anythingLlmClient.Dispose();
         _ollamaClient.Dispose();
         DisconnectPlc();
