@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Fx3uMonitor.Automation;
 using Fx3uMonitor.DigitalTwin;
 using Fx3uMonitor.Epson;
+using Fx3uMonitor.Ollama;
 using Fx3uMonitor.Plc;
 
 namespace Fx3uMonitor;
@@ -41,6 +43,9 @@ public partial class MainForm : Form
     // ===== Epson RC+ 7.0 (C4 入料) 連線客戶端 =====
     private readonly EpsonRcClient _epsonClient = new();
 
+    // ===== Ollama RESTful API 客戶端 =====
+    private readonly OllamaClient _ollamaClient = new();
+
     public MainForm()
     {
         InitializeComponent();
@@ -48,6 +53,198 @@ public partial class MainForm : Form
         UpdateConnectionUiState(false);
         UpdateSoftPanelEnabledState();
         InitEpsonClientEvents();
+        InitOllamaClientEvents();
+    }
+
+    private void InitOllamaClientEvents()
+    {
+        _ollamaClient.LogEmitted += AppendLog;
+        cboOllamaModel.SelectedIndexChanged += CboOllamaModel_SelectedIndexChanged;
+    }
+
+    private void CboOllamaModel_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        string selectedModel = cboOllamaModel.Text.Trim();
+        if (string.IsNullOrWhiteSpace(selectedModel) || string.IsNullOrWhiteSpace(txtOllamaRequestBody.Text))
+        {
+            return;
+        }
+
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(txtOllamaRequestBody.Text) is System.Text.Json.Nodes.JsonObject obj &&
+                obj.ContainsKey("model"))
+            {
+                obj["model"] = selectedModel;
+                txtOllamaRequestBody.Text = obj.ToJsonString(OllamaApiDefaults.JsonOptions);
+            }
+        }
+        catch
+        {
+            // 若使用者正在編輯非合法 JSON，忽略自動替換
+        }
+    }
+
+    private void BtnOllamaPresetTags_Click(object? sender, EventArgs e)
+    {
+        cboOllamaMethod.SelectedItem = "GET";
+        cboOllamaEndpoint.Text = OllamaApiDefaults.TagsEndpoint;
+        txtOllamaRequestBody.Text = string.Empty;
+    }
+
+    private void BtnOllamaPresetGenerate_Click(object? sender, EventArgs e)
+    {
+        cboOllamaMethod.SelectedItem = "POST";
+        cboOllamaEndpoint.Text = OllamaApiDefaults.GenerateEndpoint;
+        var sample = OllamaApiDefaults.CreateSampleGenerateRequest(cboOllamaModel.Text);
+        txtOllamaRequestBody.Text = OllamaApiDefaults.ToPrettyJson(sample);
+    }
+
+    private void BtnOllamaPresetChat_Click(object? sender, EventArgs e)
+    {
+        cboOllamaMethod.SelectedItem = "POST";
+        cboOllamaEndpoint.Text = OllamaApiDefaults.ChatEndpoint;
+        var sample = OllamaApiDefaults.CreateSampleChatRequest(cboOllamaModel.Text);
+        txtOllamaRequestBody.Text = OllamaApiDefaults.ToPrettyJson(sample);
+    }
+
+    private async void BtnOllamaSend_Click(object? sender, EventArgs e)
+    {
+        string baseUrl = txtOllamaBaseUrl.Text.Trim();
+        string endpoint = cboOllamaEndpoint.Text.Trim();
+        string methodText = cboOllamaMethod.SelectedItem?.ToString() ?? "GET";
+        string body = txtOllamaRequestBody.Text;
+
+        try
+        {
+            _ollamaClient.SetBaseUrl(baseUrl);
+        }
+        catch (Exception ex)
+        {
+            lblOllamaStatus.Text = $"狀態：位址錯誤";
+            lblOllamaStatus.ForeColor = Color.FromArgb(220, 38, 38);
+            txtOllamaSummary.Text = ex.Message;
+            return;
+        }
+
+        btnOllamaSend.Enabled = false;
+        lblOllamaStatus.Text = $"狀態：呼叫 {methodText} {endpoint} 中…";
+        lblOllamaStatus.ForeColor = Color.FromArgb(37, 99, 235);
+        txtOllamaSummary.Text = "等待 Ollama 回應中…";
+        txtOllamaResponseRaw.Clear();
+
+        try
+        {
+            var httpMethod = new HttpMethod(methodText);
+            RestApiResult result = await _ollamaClient.SendRawAsync(httpMethod, endpoint, body);
+
+            txtOllamaResponseRaw.Text = string.IsNullOrWhiteSpace(result.FormattedBody)
+                ? (result.ErrorMessage ?? string.Empty)
+                : result.FormattedBody;
+
+            if (result.IsSuccess)
+            {
+                lblOllamaStatus.Text = $"狀態：HTTP {result.StatusCode} {result.ReasonPhrase}（{result.ElapsedMs} ms）";
+                lblOllamaStatus.ForeColor = Color.FromArgb(21, 128, 61);
+                txtOllamaSummary.Text = BuildOllamaResponseSummary(endpoint, result.RawBody);
+            }
+            else
+            {
+                lblOllamaStatus.Text = $"狀態：失敗 {(result.StatusCode > 0 ? $"HTTP {result.StatusCode}" : "連線錯誤")}（{result.ElapsedMs} ms）";
+                lblOllamaStatus.ForeColor = Color.FromArgb(220, 38, 38);
+                txtOllamaSummary.Text = result.ErrorMessage ?? "請求失敗";
+            }
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                btnOllamaSend.Enabled = true;
+            }
+        }
+    }
+
+    private string BuildOllamaResponseSummary(string endpoint, string rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return "（無回應內容）";
+        }
+
+        try
+        {
+            if (endpoint.Contains("/api/tags", StringComparison.OrdinalIgnoreCase))
+            {
+                OllamaTagsResponse? tags = JsonSerializer.Deserialize<OllamaTagsResponse>(rawJson, OllamaApiDefaults.JsonOptions);
+                if (tags?.Models is { Count: > 0 })
+                {
+                    var supportedInstalled = tags.Models
+                        .Where(m => OllamaApiDefaults.IsSupportedModel(m.Name))
+                        .ToList();
+                    var otherInstalled = tags.Models
+                        .Where(m => !OllamaApiDefaults.IsSupportedModel(m.Name))
+                        .ToList();
+
+                    string selectedModel = cboOllamaModel.Text;
+                    cboOllamaModel.Items.Clear();
+                    var dropdownModels = supportedInstalled.Count > 0
+                        ? supportedInstalled.Select(m => m.Name).ToList()
+                        : OllamaApiDefaults.SupportedModels.ToList();
+                    foreach (string name in dropdownModels)
+                    {
+                        cboOllamaModel.Items.Add(name);
+                    }
+                    cboOllamaModel.Text = dropdownModels.Contains(selectedModel)
+                        ? selectedModel
+                        : dropdownModels[0];
+
+                    var lines = new List<string>
+                    {
+                        $"支援模型（已安裝 {supportedInstalled.Count} / {OllamaApiDefaults.SupportedModels.Count}）："
+                    };
+                    foreach (OllamaModelInfo m in supportedInstalled)
+                    {
+                        lines.Add($"• {m.Name}  ({m.Size / 1_073_741_824.0:0.00} GB, {m.Details?.ParameterSize ?? "?"})");
+                    }
+                    if (otherInstalled.Count > 0)
+                    {
+                        lines.Add(string.Empty);
+                        lines.Add($"其他已安裝模型（{otherInstalled.Count}）：");
+                        foreach (OllamaModelInfo m in otherInstalled)
+                        {
+                            lines.Add($"• {m.Name}  ({m.Size / 1_073_741_824.0:0.00} GB, {m.Details?.ParameterSize ?? "?"})");
+                        }
+                    }
+
+                    return string.Join(Environment.NewLine, lines);
+                }
+                return "未找到任何已安裝模型。";
+            }
+
+            if (endpoint.Contains("/api/generate", StringComparison.OrdinalIgnoreCase))
+            {
+                OllamaGenerateResponse? gen = JsonSerializer.Deserialize<OllamaGenerateResponse>(rawJson, OllamaApiDefaults.JsonOptions);
+                if (gen is not null)
+                {
+                    return gen.Response ?? string.Empty;
+                }
+            }
+
+            if (endpoint.Contains("/api/chat", StringComparison.OrdinalIgnoreCase))
+            {
+                OllamaChatResponse? chat = JsonSerializer.Deserialize<OllamaChatResponse>(rawJson, OllamaApiDefaults.JsonOptions);
+                if (chat?.Message is not null)
+                {
+                    return chat.Message.Content;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            return $"摘要解析失敗：{ex.Message}";
+        }
+
+        return "已收到 JSON 回應，請檢視下方 Raw JSON。";
     }
 
     private void InitEpsonClientEvents()
@@ -1953,6 +2150,7 @@ public partial class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        _ollamaClient.Dispose();
         DisconnectPlc();
         StopAndDisposeDigitalTwinServer();
         base.OnFormClosing(e);

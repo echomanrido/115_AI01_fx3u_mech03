@@ -38,6 +38,22 @@ partial class MainForm
     private TabPage tabVision = null!;
     private TabPage tabWebServer = null!;
     private TabPage tabEpson = null!;
+    private TabPage tabOllama = null!;
+
+    // ===== 頁籤 6：RESTful API (Ollama) =====
+    private TextBox txtOllamaBaseUrl = null!;
+    private ComboBox cboOllamaMethod = null!;
+    private ComboBox cboOllamaEndpoint = null!;
+    private ComboBox cboOllamaModel = null!;
+    private Button btnOllamaPresetTags = null!;
+    private Button btnOllamaPresetGenerate = null!;
+    private Button btnOllamaPresetChat = null!;
+    private Button btnOllamaSend = null!;
+    private Button btnOllamaClear = null!;
+    private Label lblOllamaStatus = null!;
+    private TextBox txtOllamaRequestBody = null!;
+    private TextBox txtOllamaSummary = null!;
+    private TextBox txtOllamaResponseRaw = null!;
 
     // ===== 頁籤 5：Epson RC+ 7.0 (C4 入料與數位孿生續動) =====
     private TextBox txtEpsonHost = null!;
@@ -522,17 +538,25 @@ partial class MainForm
             Padding = new Padding(10)
         };
 
+        tabOllama = new TabPage("RESTful API (Ollama)")
+        {
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(10)
+        };
+
         BuildManualTab();
         BuildAutoTab();
         BuildVisionTab();
         BuildWebServerTab();
         BuildEpsonTab();
+        BuildOllamaTab();
 
         tabMain.TabPages.Add(tabManual);
         tabMain.TabPages.Add(tabAuto);
         tabMain.TabPages.Add(tabVision);
         tabMain.TabPages.Add(tabWebServer);
         tabMain.TabPages.Add(tabEpson);
+        tabMain.TabPages.Add(tabOllama);
         pnlCenterHost.Controls.Add(tabMain);
 
         pollTimer.Interval = 50;
@@ -1877,5 +1901,332 @@ partial class MainForm
         root.Controls.Add(grpCmd, 0, 1);
         root.Controls.Add(grpVision, 0, 2);
         tabEpson.Controls.Add(root);
+    }
+
+    private void BuildOllamaTab()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Color.FromArgb(241, 245, 249)
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 118F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        // 1. 連線與請求設定
+        var grpRequest = new GroupBox
+        {
+            Text = "Ollama RESTful API 請求設定（支援 GET / POST / PUT / DELETE）",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(10, 6, 10, 6),
+            Font = new Font("Microsoft JhengHei UI", 9.2F, FontStyle.Bold)
+        };
+
+        var reqLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2
+        };
+        reqLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
+        reqLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+
+        var row1 = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+
+        var lblUrl = new Label
+        {
+            Text = "Ollama Base URL：",
+            AutoSize = true,
+            Margin = new Padding(0, 7, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        txtOllamaBaseUrl = new TextBox
+        {
+            Text = Fx3uMonitor.Ollama.OllamaApiDefaults.DefaultBaseUrl,
+            Width = 230,
+            Margin = new Padding(0, 4, 14, 0),
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular)
+        };
+
+        var lblModel = new Label
+        {
+            Text = "預設模型：",
+            AutoSize = true,
+            Margin = new Padding(0, 7, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        cboOllamaModel = new ComboBox
+        {
+            Width = 210,
+            Margin = new Padding(0, 4, 14, 0),
+            DropDownStyle = ComboBoxStyle.DropDown,
+            Font = new Font("Consolas", 9.2F, FontStyle.Regular)
+        };
+        foreach (string model in Fx3uMonitor.Ollama.OllamaApiDefaults.SupportedModels)
+        {
+            cboOllamaModel.Items.Add(model);
+        }
+        cboOllamaModel.Text = Fx3uMonitor.Ollama.OllamaApiDefaults.DefaultModel;
+
+        lblOllamaStatus = new Label
+        {
+            Text = "狀態：待命中",
+            AutoSize = true,
+            Margin = new Padding(4, 7, 0, 0),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+
+        row1.Controls.AddRange([lblUrl, txtOllamaBaseUrl, lblModel, cboOllamaModel, lblOllamaStatus]);
+
+        var row2 = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+
+        var lblMethod = new Label
+        {
+            Text = "HTTP 方法：",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        cboOllamaMethod = new ComboBox
+        {
+            Width = 90,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(0, 5, 12, 0),
+            Font = new Font("Consolas", 9.5F, FontStyle.Bold)
+        };
+        cboOllamaMethod.Items.AddRange(["GET", "POST", "PUT", "DELETE"]);
+        cboOllamaMethod.SelectedIndex = 0;
+
+        var lblEndpoint = new Label
+        {
+            Text = "Endpoint：",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Regular)
+        };
+        cboOllamaEndpoint = new ComboBox
+        {
+            Width = 220,
+            DropDownStyle = ComboBoxStyle.DropDown,
+            Margin = new Padding(0, 5, 14, 0),
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular)
+        };
+        cboOllamaEndpoint.Items.AddRange([
+            Fx3uMonitor.Ollama.OllamaApiDefaults.TagsEndpoint,
+            Fx3uMonitor.Ollama.OllamaApiDefaults.GenerateEndpoint,
+            Fx3uMonitor.Ollama.OllamaApiDefaults.ChatEndpoint
+        ]);
+        cboOllamaEndpoint.Text = Fx3uMonitor.Ollama.OllamaApiDefaults.TagsEndpoint;
+
+        btnOllamaSend = new Button
+        {
+            Text = "送出請求",
+            Size = new Size(120, 31),
+            Margin = new Padding(0, 2, 8, 0),
+            BackColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOllamaSend.FlatAppearance.BorderSize = 0;
+        btnOllamaSend.Click += BtnOllamaSend_Click;
+
+        btnOllamaClear = new Button
+        {
+            Text = "清除結果",
+            Size = new Size(100, 31),
+            Margin = new Padding(0, 2, 0, 0),
+            BackColor = Color.FromArgb(100, 116, 139),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOllamaClear.FlatAppearance.BorderSize = 0;
+        btnOllamaClear.Click += (_, _) =>
+        {
+            txtOllamaSummary.Clear();
+            txtOllamaResponseRaw.Clear();
+            lblOllamaStatus.Text = "狀態：已清除";
+            lblOllamaStatus.ForeColor = Color.FromArgb(100, 116, 139);
+        };
+
+        row2.Controls.AddRange([lblMethod, cboOllamaMethod, lblEndpoint, cboOllamaEndpoint, btnOllamaSend, btnOllamaClear]);
+
+        reqLayout.Controls.Add(row1, 0, 0);
+        reqLayout.Controls.Add(row2, 0, 1);
+        grpRequest.Controls.Add(reqLayout);
+
+        // 2. 快捷範本工具列
+        var presetFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(2, 6, 2, 0)
+        };
+
+        var lblPreset = new Label
+        {
+            Text = "快捷範例：",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 8, 0),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+
+        btnOllamaPresetTags = new Button
+        {
+            Text = "GET /api/tags（模型清單）",
+            Size = new Size(205, 32),
+            Margin = new Padding(0, 0, 8, 0),
+            BackColor = Color.FromArgb(16, 185, 129),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOllamaPresetTags.FlatAppearance.BorderSize = 0;
+        btnOllamaPresetTags.Click += BtnOllamaPresetTags_Click;
+
+        btnOllamaPresetGenerate = new Button
+        {
+            Text = "POST /api/generate（五股簡介）",
+            Size = new Size(225, 32),
+            Margin = new Padding(0, 0, 8, 0),
+            BackColor = Color.FromArgb(234, 88, 12),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOllamaPresetGenerate.FlatAppearance.BorderSize = 0;
+        btnOllamaPresetGenerate.Click += BtnOllamaPresetGenerate_Click;
+
+        btnOllamaPresetChat = new Button
+        {
+            Text = "POST /api/chat（對話範例）",
+            Size = new Size(205, 32),
+            Margin = new Padding(0, 0, 8, 0),
+            BackColor = Color.FromArgb(124, 58, 237),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Microsoft JhengHei UI", 8.8F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnOllamaPresetChat.FlatAppearance.BorderSize = 0;
+        btnOllamaPresetChat.Click += BtnOllamaPresetChat_Click;
+
+        presetFlow.Controls.AddRange([lblPreset, btnOllamaPresetTags, btnOllamaPresetGenerate, btnOllamaPresetChat]);
+
+        // 3. 左右分割：左為 Request JSON，右為 AI 回覆摘要 + 原始 JSON 回應
+        var bodyGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1
+        };
+        bodyGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
+        bodyGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
+
+        var grpPayload = new GroupBox
+        {
+            Text = "Request Body (JSON，GET 請求時忽略)",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(8, 6, 8, 8),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+        txtOllamaRequestBody = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ScrollBars = ScrollBars.Both,
+            WordWrap = false,
+            AcceptsReturn = true,
+            AcceptsTab = true,
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular),
+            BackColor = Color.FromArgb(248, 250, 252)
+        };
+        grpPayload.Controls.Add(txtOllamaRequestBody);
+
+        var rightGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = new Padding(6, 0, 0, 0)
+        };
+        rightGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 40F));
+        rightGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 60F));
+
+        var grpSummary = new GroupBox
+        {
+            Text = "AI 回覆 / 模型清單摘要",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(8, 6, 8, 8),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+        txtOllamaSummary = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Regular),
+            BackColor = Color.FromArgb(248, 250, 252)
+        };
+        grpSummary.Controls.Add(txtOllamaSummary);
+
+        var grpRaw = new GroupBox
+        {
+            Text = "Response Raw JSON",
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            Padding = new Padding(8, 6, 8, 8),
+            Font = new Font("Microsoft JhengHei UI", 9F, FontStyle.Bold)
+        };
+        txtOllamaResponseRaw = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Both,
+            WordWrap = false,
+            Font = new Font("Consolas", 9F, FontStyle.Regular),
+            BackColor = Color.FromArgb(15, 23, 42),
+            ForeColor = Color.FromArgb(226, 232, 240)
+        };
+        grpRaw.Controls.Add(txtOllamaResponseRaw);
+
+        rightGrid.Controls.Add(grpSummary, 0, 0);
+        rightGrid.Controls.Add(grpRaw, 0, 1);
+
+        bodyGrid.Controls.Add(grpPayload, 0, 0);
+        bodyGrid.Controls.Add(rightGrid, 1, 0);
+
+        root.Controls.Add(grpRequest, 0, 0);
+        root.Controls.Add(presetFlow, 0, 1);
+        root.Controls.Add(bodyGrid, 0, 2);
+        tabOllama.Controls.Add(root);
     }
 }
