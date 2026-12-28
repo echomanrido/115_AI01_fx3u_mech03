@@ -933,7 +933,7 @@
         <p style="margin: 0 0 14px; font-size: 14px; line-height: 1.75; color: var(--text);">
           在 Epson RC+ 7.0 模擬器中，<code>TCP / IP 埠 201</code> 預設為「模擬」模式，不會真正監聽本機 Socket 埠號。
           請依下方兩張截圖步驟：點選上方選單 <strong>「設置(U) → 系統配置(S)...」</strong>，展開左側 <strong>「TCP / IP → 埠 201」</strong>，
-          將模式切換為 <strong>「實際」</strong>，並確認 <code>IP地址 = 127.0.0.1</code>、<code>TCP/IP地址(P) = 2001</code>、<code>通信協定 = TCP</code>、<code>終端(T) = CRLF</code>、<code>超時(M) = 0 秒</code>，最後按下 <strong>「應用(A)」</strong>，C# 主程式即可順利連線至 Epson RC+ 7.0 Simulator！
+          <strong>將模式切換為「<span style="color: #dc2626; font-weight: 800;">實際</span>」</strong>，並確認 <code>IP地址 = 127.0.0.1</code>、<code>TCP/IP地址(P) = 2001</code>、<code>通信協定 = TCP</code>、<code>終端(T) = CRLF</code>、<code>超時(M) = 0 秒</code>，最後按下 <strong>「應用(A)」</strong>，C# 主程式即可順利連線至 Epson RC+ 7.0 Simulator！
         </p>
         <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr); gap: 16px; align-items: start;">
           <figure style="margin: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg-subtle);">
@@ -946,8 +946,8 @@
           <figure style="margin: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg-subtle);">
             <img src="images/epson_tcpip_port201.png" alt="步驟 2：TCP/IP 埠 201 切換為實際模式並設定 127.0.0.1:2001 / TCP / CRLF / 0 秒" style="width: 100%; display: block; background: #fff;" />
             <figcaption style="padding: 9px 12px; font-size: 13px; border-top: 1px solid var(--border); background: var(--bg-card); color: var(--text);">
-              <strong style="display: block; color: var(--text-strong); margin-bottom: 2px;">步驟 2：TCP / IP 埠 201 改為「實際」模式</strong>
-              勾選 <strong>實際</strong>、設定 <code>127.0.0.1</code> / <code>2001</code> / <code>TCP</code> / <code>CRLF</code> / <code>0 秒</code> 後按「應用(A)」。
+              <strong style="display: block; color: var(--text-strong); margin-bottom: 2px;">步驟 2：TCP / IP 埠 201 改為「<span style="color: #dc2626;">實際</span>」模式</strong>
+              <strong>勾選「<span style="color: #dc2626;">實際</span>」</strong>、設定 <code>127.0.0.1</code> / <code>2001</code> / <code>TCP</code> / <code>CRLF</code> / <code>0 秒</code> 後按「應用(A)」。
             </figcaption>
           </figure>
         </div>
